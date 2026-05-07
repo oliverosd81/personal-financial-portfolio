@@ -2397,7 +2397,7 @@
         }
 
         const isProfit = sim.pnl >= 0;
-        const sign = isProfit ? '+' : '';
+        const sign = isProfit ? '+' : '−';
         preview.className = 'pnl-preview';
         preview.innerHTML = `
       <div class="pnl-row"><span class="pnl-label">Recibido neto</span><span>€${fmt(sim.proceeds)}</span></div>
@@ -2523,11 +2523,12 @@
         document.getElementById('totalValue').textContent = fmtSmart(totalValue);
         document.getElementById('totalInvested').textContent = fmtSmart(totalInvested);
         const pnlEl = document.getElementById('totalPnl');
-        const sign = totalPnl >= 0 ? '+' : '';
+        const sign = totalPnl >= 0 ? '+' : '−';
+        const realizedSign = totalRealized >= 0 ? '+' : '−';
         const realizedTag = totalRealized !== 0
-          ? ` · realizada ${totalRealized >= 0 ? '+' : ''}€${fmt(Math.abs(totalRealized))}`
+          ? ` · realizada ${realizedSign}€${fmt(Math.abs(totalRealized))}`
           : '';
-        pnlEl.textContent = `${sign}${fmt(totalPnl)} € (${sign}${fmt(totalPct)}%)${realizedTag}`;
+        pnlEl.textContent = `${sign}${fmt(Math.abs(totalPnl))} € (${sign}${fmt(Math.abs(totalPct))}%)${realizedTag}`;
         pnlEl.className = 'pnl mono ' + (totalPnl >= 0 ? 'up' : 'down');
 
         // Assets list
@@ -2557,12 +2558,13 @@
           list.innerHTML = filtered.map(p => {
             const meta = ASSETS[p.asset];
             const pnlClass = !p.hasMarketValue ? 'neutral' : (p.pnl >= 0 ? 'up' : 'down');
-            const pnlSign = p.pnl >= 0 ? '+' : '';
-            const pnlLabel = p.hasMarketValue ? `${pnlSign}${fmt(p.pnlPct)}%` : 'sin precio';
+            const pnlSign = p.pnl >= 0 ? '+' : '−';
+            const pnlLabel = p.hasMarketValue ? `${pnlSign}${fmt(Math.abs(p.pnlPct))}%` : 'sin precio';
+            const realizedSign = p.realized >= 0 ? '+' : '−';
             const realizedBadge = p.withdrawalCount > 0
               ? `<div class="realized-badge ${p.realized >= 0 ? 'up' : 'down'}">
                ${p.withdrawalCount} retiro${p.withdrawalCount === 1 ? '' : 's'} · 
-               P&L realizada ${p.realized >= 0 ? '+' : ''}€${fmt(Math.abs(p.realized))}
+               P&L realizada ${realizedSign}€${fmt(Math.abs(p.realized))}
              </div>`
               : '';
             // Cantidad: para cripto mostramos hasta 8 decimales si es <1, si no 4
@@ -3089,7 +3091,7 @@
           if (isSell && sellPnlMap[tx.id]) {
             const w = sellPnlMap[tx.id];
             const profit = w.pnl >= 0;
-            pnlLine = `<div class="tx-pnl ${profit ? 'up' : 'down'}">P&L ${profit ? '+' : ''}€${fmt(Math.abs(w.pnl))}</div>`;
+            pnlLine = `<div class="tx-pnl ${profit ? 'up' : 'down'}">P&L ${profit ? '+' : '−'}€${fmt(Math.abs(w.pnl))}</div>`;
           }
 
           const amountSign = isSell ? '+' : '−';
