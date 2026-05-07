@@ -8,7 +8,7 @@
     "hash-password": "node scripts/hash-password.js"
   },
   "dependencies": {
-    "@netlify/neon": "^0.0.4",
+    "@netlify/neon": "^0.1.2",
     "bcryptjs": "^2.4.3",
     "jsonwebtoken": "^9.0.2"
   }
