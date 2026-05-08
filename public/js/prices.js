@@ -1,6 +1,6 @@
 // Cotizaciones en tiempo real.
 // CoinGecko: gratis, sin key, soporta CORS, devuelve EUR directamente.
-// Yahoo Finance: vía proxy allorigins.win porque no soporta CORS.
+// Yahoo Finance: vía Netlify Function /api/yahoo-quote (Yahoo no soporta CORS).
 // Ambos fallan silenciosamente y se mantiene el precio manual previo.
 
 import { ASSETS, REFRESH_INTERVAL_MS } from './constants.js';
@@ -8,6 +8,7 @@ import { prices, priceMeta } from './state.js';
 import { fetchUsdEurRate } from './fx.js';
 import { scheduleSave } from './sync.js';
 import { renderDashboard } from './dashboard.js';
+import { apiCall } from './api.js';
 
 let refreshTimer = null;
 let isRefreshing = false;
@@ -25,19 +26,8 @@ async function fetchCoinGeckoPrices(ids) {
 }
 
 async function fetchYahooPrice(symbol) {
-  // El endpoint quote de Yahoo no devuelve la cotización de forma fiable sin auth.
-  // Usamos chart, que sí es público y devuelve el último precio + moneda.
-  const yahooUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`;
-  const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(yahooUrl)}`;
-  const res = await fetch(proxyUrl);
-  if (!res.ok) throw new Error('Yahoo HTTP ' + res.status);
-  const data = await res.json();
-  const result = data && data.chart && data.chart.result && data.chart.result[0];
-  if (!result) throw new Error('Yahoo: respuesta vacía');
-  const price = result.meta && result.meta.regularMarketPrice;
-  const currency = result.meta && result.meta.currency;
-  if (!price) throw new Error('Yahoo: sin precio');
-  return { price, currency };
+  const data = await apiCall(`/yahoo-quote?symbol=${encodeURIComponent(symbol)}`);
+  return { price: data.price, currency: data.currency };
 }
 
 export async function refreshAllPrices(silent = false) {
