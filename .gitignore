@@ -42,3 +42,4 @@ coverage/
 # Backups locales
 *.bak
 *.tmp
+.hintrc

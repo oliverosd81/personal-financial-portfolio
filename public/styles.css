@@ -90,8 +90,8 @@
   right: 16px;
   z-index: 50;
   background: rgba(20, 20, 20, 0.85);
-  backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   border: 1px solid #262626;
   border-radius: 999px;
   padding: 4px 10px;
@@ -1171,8 +1171,8 @@ nav.bottom {
   left: 0;
   right: 0;
   background: rgba(10, 10, 10, 0.85);
-  backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
   border-top: 1px solid var(--border-soft);
   padding: 10px 20px calc(10px + var(--safe-bottom));
   display: flex;
