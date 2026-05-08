@@ -19,3 +19,11 @@
   from = "/api/*"
   to = "/.netlify/functions/:splat"
   status = 200
+
+# Forzar acceso únicamente por el dominio personalizado
+# Redirige cualquier visita a la URL .netlify.app hacia el subdominio oficial
+[[redirects]]
+  from = "https://df8k2p-portfolio-x9q4z.netlify.app/*"
+  to = "https://portfolio.danidev.eu/:splat"
+  status = 301
+  force = true
