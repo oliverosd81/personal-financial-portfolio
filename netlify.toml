@@ -13,6 +13,30 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "geolocation=(), microphone=(), camera=()"
 
+# El HTML debe revalidarse siempre — así los cambios de versión llegan
+# inmediatamente a las PWAs instaladas en iOS (que cachean muy agresivamente).
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+# Assets estáticos: caché corta + revalidación, suficiente para que iOS PWA
+# pregunte si hay nueva versión en cada apertura tras 5 min.
+[[headers]]
+  for = "/styles.css"
+  [headers.values]
+    Cache-Control = "public, max-age=300, must-revalidate"
+
+[[headers]]
+  for = "/js/*"
+  [headers.values]
+    Cache-Control = "public, max-age=300, must-revalidate"
+
 # La API ya está bajo /.netlify/functions/ con HTTPS por defecto
 # pero exponemos un alias más limpio /api/*
 [[redirects]]
