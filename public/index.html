@@ -40,7 +40,7 @@
         <button type="submit" class="btn" id="loginBtn">Entrar</button>
       </form>
       <div class="login-footer mono">cifrado · solo accesible para ti</div>
-      <div class="login-version mono" id="loginVersion">v0.0.1</div>
+      <div class="login-version mono" id="loginVersion">v0.0.2</div>
     </div>
   </div>
 
@@ -86,7 +86,7 @@
           </label>
         </div>
       </div>
-      <div class="side-menu-footer mono" id="appVersion">v0.0.1</div>
+      <div class="side-menu-footer mono" id="appVersion">v0.0.2</div>
     </aside>
 
     <div class="total-card">
@@ -114,9 +114,14 @@
 
     <!-- DASHBOARD -->
     <div class="view active" id="view-dashboard">
-      <div class="chart-card">
+      <div class="chart-card chart-card-tappable" id="evolutionCard" role="button" tabindex="0" aria-label="Abrir gráfico ampliado">
         <div class="chart-head">
           <div class="chart-title display">evolución <em>mensual</em></div>
+          <span class="chart-expand-hint" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/>
+            </svg>
+          </span>
         </div>
         <svg class="line-chart" id="evolutionChart" viewBox="0 0 320 180" preserveAspectRatio="none"></svg>
       </div>
@@ -306,6 +311,44 @@
     </div>
 
   </div><!-- /appRoot -->
+
+  <!-- CHART MODAL -->
+  <div class="chart-modal" id="chartModal" aria-hidden="true" role="dialog" aria-label="Gráfico ampliado">
+    <div class="chart-modal-header">
+      <div class="chart-modal-title display">evolución <em>detallada</em></div>
+      <button class="chart-modal-close" id="chartModalClose" aria-label="Cerrar gráfico">×</button>
+    </div>
+    <div class="chart-modal-toolbar">
+      <div class="toolbar-group">
+        <div class="toolbar-label">Tipo</div>
+        <div class="filter-chips" id="chartTypeChips">
+          <button class="chip active" data-type="line">Línea</button>
+          <button class="chip" data-type="stacked">Área</button>
+          <button class="chip" data-type="bars">Barras</button>
+          <button class="chip" data-type="compare">Comparativa %</button>
+        </div>
+      </div>
+      <div class="toolbar-group">
+        <div class="toolbar-label">Rango</div>
+        <div class="filter-chips" id="chartRangeChips">
+          <button class="chip" data-range="1m">1M</button>
+          <button class="chip" data-range="3m">3M</button>
+          <button class="chip" data-range="6m">6M</button>
+          <button class="chip" data-range="1y">1A</button>
+          <button class="chip active" data-range="all">Todo</button>
+        </div>
+      </div>
+      <div class="toolbar-group" id="chartAssetGroup">
+        <div class="toolbar-label">Activos</div>
+        <div class="filter-chips" id="chartAssetChips"></div>
+      </div>
+    </div>
+    <div class="chart-modal-body">
+      <svg id="chartModalSvg" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="chart-modal-footer mono" id="chartModalSummary">—</div>
+    <div class="chart-tooltip" id="chartTooltip"></div>
+  </div>
 
 </body>
 

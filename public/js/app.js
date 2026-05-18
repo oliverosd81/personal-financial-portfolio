@@ -29,6 +29,7 @@ import {
 } from './filters.js';
 import { dismissHint, maybeShowHint } from './install-hint.js';
 import { initTheme, setupMenu } from './theme.js';
+import { setupChartModal } from './chart-modal.js';
 
 // ============ INIT ============
 function initApp() {
@@ -45,6 +46,9 @@ function initApp() {
 
   // Menú lateral + toggle de tema
   setupMenu();
+
+  // Modal de gráfico ampliado
+  setupChartModal();
 
   // Auto-refresh de precios
   refreshAllPrices(true);
