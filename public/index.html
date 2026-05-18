@@ -5,11 +5,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Portfolio" />
   <meta name="theme-color" content="#0a0a0a" />
   <title>Portfolio · Daniel</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d4ff3a'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='Georgia,serif' font-size='38' font-weight='600' fill='%230a0a0a'%3EP%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
@@ -38,6 +40,7 @@
         <button type="submit" class="btn" id="loginBtn">Entrar</button>
       </form>
       <div class="login-footer mono">cifrado · solo accesible para ti</div>
+      <div class="login-version mono" id="loginVersion">v0.0.1</div>
     </div>
   </div>
 
@@ -54,8 +57,37 @@
         <div class="label">Portfolio</div>
         <h1>mis <em>inversiones</em></h1>
       </div>
-      <div class="date-chip mono" id="todayDate">—</div>
+      <div class="header-right">
+        <div class="date-chip mono" id="todayDate">—</div>
+        <button class="menu-btn" id="menuBtn" aria-label="Abrir menú" aria-controls="sideMenu" aria-expanded="false">
+          <span class="menu-bar"></span>
+          <span class="menu-bar"></span>
+          <span class="menu-bar"></span>
+        </button>
+      </div>
     </header>
+
+    <!-- SIDE MENU -->
+    <div class="menu-overlay" id="menuOverlay"></div>
+    <aside class="side-menu" id="sideMenu" aria-hidden="true">
+      <div class="side-menu-head">
+        <div class="side-menu-title display">menú</div>
+        <button class="side-menu-close" id="menuCloseBtn" aria-label="Cerrar menú">×</button>
+      </div>
+      <div class="side-menu-body">
+        <div class="menu-item">
+          <div class="menu-item-text">
+            <div class="menu-item-label">Modo oscuro</div>
+            <div class="menu-item-hint mono" id="themeHint">Apariencia oscura</div>
+          </div>
+          <label class="switch" for="themeToggle">
+            <input type="checkbox" id="themeToggle" />
+            <span class="switch-track"><span class="switch-thumb"></span></span>
+          </label>
+        </div>
+      </div>
+      <div class="side-menu-footer mono" id="appVersion">v0.0.1</div>
+    </aside>
 
     <div class="total-card">
       <div class="label">Valor total</div>

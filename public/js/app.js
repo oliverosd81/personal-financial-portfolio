@@ -28,6 +28,7 @@ import {
   toggleFilterPanel,
 } from './filters.js';
 import { dismissHint, maybeShowHint } from './install-hint.js';
+import { initTheme, setupMenu } from './theme.js';
 
 // ============ INIT ============
 function initApp() {
@@ -41,6 +42,9 @@ function initApp() {
   // Listeners del formulario y de los filtros
   setupFormListeners();
   setupFilterListeners(renderDashboard);
+
+  // Menú lateral + toggle de tema
+  setupMenu();
 
   // Auto-refresh de precios
   refreshAllPrices(true);
@@ -165,6 +169,7 @@ function exposeInlineHandlers() {
 }
 
 // ============ BOOTSTRAP ============
+initTheme();
 setupTabNav();
 exposeInlineHandlers();
 document.getElementById('loginForm').addEventListener('submit', handleLogin);
