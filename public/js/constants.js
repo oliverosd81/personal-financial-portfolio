@@ -18,6 +18,6 @@ export const SAVE_DEBOUNCE_MS = 600;
 export const ASSETS = {
   ETH:    { name: 'Ethereum',          platform: 'Binance', icon: 'icon-eth',    short: 'ETH', color: '#627eea', api: { source: 'coingecko', id: 'ethereum'    } },
   BNB:    { name: 'BNB',               platform: 'Binance', icon: 'icon-bnb',    short: 'BNB', color: '#f3ba2f', api: { source: 'coingecko', id: 'binancecoin' } },
-  XAUT:   { name: 'Tether Gold',       platform: 'Binance', icon: 'icon-xaut',   short: 'XAU', color: '#fbbf24', api: { source: 'coingecko', id: 'tether-gold' } },
-  AMUNDI: { name: 'Amundi MSCI World', platform: 'Revolut', icon: 'icon-amundi', short: 'WLD', color: '#3b82f6', api: { source: 'yahoo',     id: 'MWRD.PA'     } },
+  XAUT:   { name: 'Tether Gold',       platform: 'Binance', icon: 'icon-xaut',   short: 'XAU', color: '#a16207', api: { source: 'coingecko', id: 'tether-gold' } },
+  AMUNDI: { name: 'Amundi MSCI World', platform: 'Revolut', icon: 'icon-amundi', short: 'WLD', color: '#14b8a6', api: { source: 'yahoo',     id: 'MWRD.PA'     } },
 };

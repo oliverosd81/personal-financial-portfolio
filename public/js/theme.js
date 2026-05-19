@@ -31,6 +31,17 @@ function applyTheme(theme) {
   if (hint) hint.textContent = isLight ? 'Apariencia clara' : 'Apariencia oscura';
 }
 
+export function closeSideMenu() {
+  const menu = document.getElementById('sideMenu');
+  const overlay = document.getElementById('menuOverlay');
+  const btn = document.getElementById('menuBtn');
+  if (!menu || !overlay || !btn) return;
+  menu.classList.remove('open');
+  overlay.classList.remove('open');
+  btn.setAttribute('aria-expanded', 'false');
+  menu.setAttribute('aria-hidden', 'true');
+}
+
 export function initTheme() {
   const stored = getStoredTheme();
   applyTheme(stored === 'light' ? 'light' : 'dark');
@@ -53,20 +64,14 @@ export function setupMenu() {
     btn.setAttribute('aria-expanded', 'true');
     menu.setAttribute('aria-hidden', 'false');
   };
-  const close = () => {
-    menu.classList.remove('open');
-    overlay.classList.remove('open');
-    btn.setAttribute('aria-expanded', 'false');
-    menu.setAttribute('aria-hidden', 'true');
-  };
 
   btn.addEventListener('click', () => {
-    menu.classList.contains('open') ? close() : open();
+    menu.classList.contains('open') ? closeSideMenu() : open();
   });
-  overlay.addEventListener('click', close);
-  if (closeBtn) closeBtn.addEventListener('click', close);
+  overlay.addEventListener('click', closeSideMenu);
+  if (closeBtn) closeBtn.addEventListener('click', closeSideMenu);
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && menu.classList.contains('open')) close();
+    if (e.key === 'Escape' && menu.classList.contains('open')) closeSideMenu();
   });
 
   if (toggle) {

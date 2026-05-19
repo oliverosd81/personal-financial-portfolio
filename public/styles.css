@@ -620,12 +620,12 @@ header h1 em {
 }
 
 .icon-xaut {
-  background: linear-gradient(135deg, #fbbf24, #d97706);
-  color: #1a1a1a;
+  background: linear-gradient(135deg, #b45309, #78350f);
+  color: #fff;
 }
 
 .icon-amundi {
-  background: linear-gradient(135deg, #1e40af, #3b82f6);
+  background: linear-gradient(135deg, #14b8a6, #0d9488);
   color: #fff;
   font-size: 9px;
 }
@@ -1458,7 +1458,15 @@ nav.bottom button svg {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 12px 0;
+  padding: 14px 0;
+}
+
+.side-menu-body .menu-item:not(:last-child) {
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.menu-item-text {
+  text-align: left;
 }
 
 .menu-item-label {
@@ -1472,6 +1480,51 @@ nav.bottom button svg {
   font-size: 10px;
   color: var(--text-muted);
   letter-spacing: 0.05em;
+}
+
+.menu-item-action {
+  width: 100%;
+  background: none;
+  border: none;
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+
+.menu-item-action:active {
+  opacity: 0.65;
+}
+
+.menu-item-icon {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  border-radius: 10px;
+  color: var(--text-dim);
+  flex-shrink: 0;
+  transition: color 0.2s, background 0.2s, border-color 0.2s;
+}
+
+.menu-item-action:active .menu-item-icon {
+  color: var(--accent);
+  border-color: rgba(212, 255, 58, 0.3);
+}
+
+html.theme-light .menu-item-action:active .menu-item-icon {
+  border-color: rgba(107, 143, 16, 0.35);
+}
+
+.menu-item-action.loading .menu-item-icon svg {
+  animation: spin 0.8s linear infinite;
+}
+
+.menu-item-action.loading .menu-item-icon {
+  color: var(--accent);
 }
 
 .side-menu-footer {

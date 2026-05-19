@@ -125,7 +125,9 @@ function renderDonut(positions, total) {
   let svgContent = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#1a1a1a" stroke-width="14"/>`;
   let legendHTML = '';
 
-  positions.forEach(p => {
+  const sorted = [...positions].sort((a, b) => b.currentValue - a.currentValue);
+
+  sorted.forEach(p => {
     const pct = (p.currentValue / total) * 100;
     const dash = (pct / 100) * c;
     const meta = ASSETS[p.asset];

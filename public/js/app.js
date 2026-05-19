@@ -28,7 +28,7 @@ import {
   toggleFilterPanel,
 } from './filters.js';
 import { dismissHint, maybeShowHint } from './install-hint.js';
-import { initTheme, setupMenu } from './theme.js';
+import { initTheme, setupMenu, closeSideMenu } from './theme.js';
 import { setupChartModal } from './chart-modal.js';
 
 // ============ INIT ============
@@ -47,6 +47,9 @@ function initApp() {
   // Menú lateral + toggle de tema
   setupMenu();
 
+  // Botón "Actualizar precios" del menú
+  setupMenuRefresh();
+
   // Modal de gráfico ampliado
   setupChartModal();
 
@@ -61,6 +64,31 @@ function initApp() {
   setInterval(() => {
     if (!isAutoRefreshing()) updateRefreshUI('refresh-text');
   }, 60000);
+}
+
+function setupMenuRefresh() {
+  const btn = document.getElementById('menuRefreshBtn');
+  const hint = document.getElementById('menuRefreshHint');
+  const icon = document.getElementById('menuRefreshIcon');
+  if (!btn) return;
+  btn.addEventListener('click', async () => {
+    if (isAutoRefreshing()) return;
+    closeSideMenu();
+    // Pequeño feedback en el propio item por si el usuario reabre el menú durante la carga
+    btn.classList.add('loading');
+    if (hint) hint.textContent = 'Actualizando…';
+    try {
+      await refreshAllPrices(false);
+      if (hint) hint.textContent = 'Actualizado';
+    } catch {
+      if (hint) hint.textContent = 'Falló la actualización';
+    } finally {
+      btn.classList.remove('loading');
+      setTimeout(() => {
+        if (hint) hint.textContent = 'Forzar actualización ahora';
+      }, 2200);
+    }
+  });
 }
 
 function onVisibilityChange() {
