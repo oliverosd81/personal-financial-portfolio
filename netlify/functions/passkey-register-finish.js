@@ -15,9 +15,6 @@ const sql = neon();
 function toB64(buf) {
   return Buffer.from(buf).toString('base64');
 }
-function toB64Url(buf) {
-  return Buffer.from(buf).toString('base64url');
-}
 function isPrfSalt(s) { return typeof s === 'string' && /^[A-Za-z0-9+/=]{16,200}$/.test(s); }
 function isWrappedDek(w) {
   return w && typeof w === 'object' && typeof w.iv === 'string' && typeof w.ct === 'string';
@@ -73,10 +70,10 @@ exports.handler = async (event) => {
   }
 
   const info = verification.registrationInfo;
-  // Guardar credential_id como base64url (mismo formato que enviará el cliente
-  // en authResp.id durante la autenticación). public_key se guarda como base64
-  // estándar porque sólo se usa internamente.
-  const credentialID = toB64Url(info.credentialID);
+  // En @simplewebauthn/server v10, registrationInfo.credentialID ya viene como
+  // string base64url; aplicar otra conversión genera un ID corrupto que iOS
+  // no podrá emparejar luego con su iCloud Keychain.
+  const credentialID = info.credentialID;
   const publicKey = toB64(info.credentialPublicKey);
   const counter = info.counter || 0;
   const transports = attResp.response?.transports || null;

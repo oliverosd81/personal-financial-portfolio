@@ -16,7 +16,6 @@ const JWT_SECRET = process.env.JWT_SECRET;
 const TOKEN_EXPIRES_IN = '1h';
 
 function fromB64(s) { return Buffer.from(s, 'base64'); }
-function fromB64Url(s) { return Buffer.from(s, 'base64url'); }
 
 exports.handler = async (event) => {
   const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
@@ -79,7 +78,9 @@ exports.handler = async (event) => {
       expectedOrigin: origin,
       expectedRPID: rpID,
       authenticator: {
-        credentialID: fromB64Url(row.credential_id),
+        // @simplewebauthn/server v10 espera credentialID como string base64url
+        // (Base64URLString), NO como Uint8Array.
+        credentialID: row.credential_id,
         credentialPublicKey: fromB64(row.public_key),
         counter: Number(row.counter) || 0,
         transports: row.transports || undefined,
