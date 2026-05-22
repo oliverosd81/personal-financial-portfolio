@@ -1,7 +1,7 @@
 // Helpers de UI y de gestión local del token. La verificación real ocurre en el servidor.
 
 import { TOKEN_KEY } from './constants.js';
-import { setAuthToken } from './state.js';
+import { setAuthToken, clearDek } from './state.js';
 
 export function showLogin() {
   document.getElementById('loginScreen').style.display = 'flex';
@@ -18,6 +18,7 @@ export function showApp() {
 export function clearToken() {
   setAuthToken(null);
   sessionStorage.removeItem(TOKEN_KEY);
+  clearDek();
 }
 
 // Decodifica el JWT (sin verificar firma — eso lo hace el servidor) y comprueba expiración.

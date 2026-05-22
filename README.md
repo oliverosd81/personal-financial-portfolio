@@ -1,16 +1,52 @@
 # Portfolio App — Despliegue en Netlify + Neon
 
+> **v0.1.0** · Cifrado E2E + Passkeys (Face ID / Touch ID)
+
 ## Resumen
-- **Frontend**: PWA en `public/` (1 archivo HTML autocontenido).
-- **Backend**: 3 Netlify Functions (`login`, `data-get`, `data-save`).
-- **BD**: Neon Postgres provisionada vía la integración de Netlify.
-- **Auth**: contraseña única hasheada con bcrypt + JWT con expiración 1h.
+- **Frontend**: PWA en `public/` (HTML + JS modular).
+- **Backend**: Netlify Functions (`login`, `data-get`, `data-save`, `passkey-*`).
+- **BD**: Neon Postgres vía la integración de Netlify.
+- **Auth**:
+  - Contraseña única hasheada con bcrypt + JWT con expiración 1h.
+  - Passkeys WebAuthn opcionales (Face ID / Touch ID) con extensión PRF.
+- **Cifrado**: AES-GCM 256 end-to-end. El servidor sólo ve ciphertext; la clave
+  se deriva en el navegador con PBKDF2-SHA256 (600k iteraciones) a partir de la
+  contraseña, o bien del output PRF del passkey.
+
+## Cómo funciona el cifrado E2E
+
+```
+            ┌─────────────────────────────┐
+            │  En tu navegador / iPhone   │
+            ├─────────────────────────────┤
+   password │  PBKDF2 → KEK_pw            │
+            │  AES-GCM unwrap → DEK       │ ◄── envuelta con la KEK
+   passkey  │  WebAuthn PRF → KEK_pk      │
+            │  AES-GCM unwrap → DEK       │
+            │                             │
+            │  DEK ⇄ txs/prices (claro)   │
+            └─────────────┬───────────────┘
+                          │ ciphertext + IV
+                          ▼
+            ┌─────────────────────────────┐
+            │  Netlify Functions          │
+            │  + Neon Postgres            │ ← sólo bytes opacos
+            └─────────────────────────────┘
+```
+
+- El **DEK** (data-encryption-key) es una clave AES-GCM aleatoria generada en
+  el navegador la primera vez que se activa el cifrado.
+- El **DEK** se envuelve con dos KEKs distintas:
+  - `wrapped_dek_pw` — KEK derivada de la contraseña (PBKDF2 + salt aleatoria).
+  - `wrapped_dek_pk` — una por cada passkey registrada, usando la extensión PRF
+    de WebAuthn como fuente de entropía determinista.
+- Cualquiera de las dos vías recupera el mismo DEK y descifra los datos.
+- **Si pierdes la contraseña Y todas las passkeys, los datos son irrecuperables.**
 
 ## Despliegue paso a paso
 
 ### 1. Subir el repo a GitHub
 ```bash
-cd portfolio-app
 git init
 git add .
 git commit -m "Initial commit"
@@ -22,13 +58,16 @@ gh repo create portfolio-app --private --source=. --push
 - Build settings se autodetectan desde `netlify.toml`. Deploy.
 
 ### 3. Provisionar Neon Database
-- En tu site de Netlify → **Extensions** → busca **Neon** → **Install**.
-- Tras instalar, te crea un proyecto Neon vinculado y añade la variable de entorno `NETLIFY_DATABASE_URL` automáticamente.
+- Site de Netlify → **Extensions** → busca **Neon** → **Install**.
+- Tras instalar, te crea un proyecto Neon vinculado y añade `NETLIFY_DATABASE_URL`.
 - Abre el dashboard de Neon → tu proyecto → **SQL Editor**.
-- Pega el contenido de `schema.sql` y ejecuta. Verás el mensaje "Schema creado correctamente".
+- Pega el contenido de `schema.sql` y ejecuta. Verás el mensaje *"Schema v0.1.0 creado/actualizado correctamente"*.
+
+> **Si vienes de v0.0.x**: el script `schema.sql` es idempotente. Las columnas
+> y tablas nuevas se añaden sin tocar los datos existentes. Tras la primera
+> login, el cliente ejecutará el bootstrap del cifrado automáticamente.
 
 ### 4. Generar tu contraseña
-En tu máquina local:
 ```bash
 npm install
 npm run hash-password
@@ -40,68 +79,117 @@ Introduce tu contraseña. Te devuelve un hash bcrypt — cópialo entero.
 
 | Variable | Valor |
 |---|---|
-| `APP_PASSWORD_HASH` | El hash que generaste en el paso 4 |
-| `JWT_SECRET` | Generado con `openssl rand -hex 32` (string aleatoria larga) |
+| `APP_PASSWORD_HASH` | Hash bcrypt generado en el paso 4 |
+| `JWT_SECRET` | `openssl rand -hex 32` |
+| `WEBAUTHN_RP_ID` *(opcional)* | Dominio sin esquema (ej. `securefolio.danidev.eu`). Si no se define se deriva del `Origin` de cada request. |
+| `WEBAUTHN_ORIGIN` *(opcional)* | Origin completo (ej. `https://securefolio.danidev.eu`). En producción es recomendable fijarlo. |
 
-⚠️ **Importante**: tras añadirlas, vuelve a desplegar (**Deploys → Trigger deploy → Deploy site**) para que las funciones las recojan.
+⚠️ Tras añadirlas, **redeploy** (Deploys → Trigger deploy → Deploy site).
 
-### 6. Probar
-- Abre la URL de tu site (`tu-site.netlify.app`).
-- Aparece la pantalla de login → introduce la contraseña.
-- Si tenías datos en localStorage de la versión anterior, te preguntará si quieres migrarlos.
+### 6. Primer login
+- Abre la URL en Safari iPhone.
+- Introduce la contraseña → la app:
+  1. Activa el cifrado E2E automáticamente (genera DEK + salt, envuelve con KEK derivada del password).
+  2. Hace bootstrap del servidor: `schema_version` pasa de 0 a 1, los datos en claro se reemplazan por ciphertext.
+- Desde el **menú lateral** puedes **Registrar Face ID / Touch ID** para los próximos accesos.
 
 ### 7. Instalar como app en iPhone
-- Abre la URL en **Safari** del iPhone.
-- Botón **Compartir** → **Añadir a pantalla de inicio**.
+- Abre la URL en **Safari**.
+- **Compartir** → **Añadir a pantalla de inicio**.
 
-## Coste estimado
-- Netlify Free tier: 100GB ancho de banda + 125k invocaciones de funciones/mes → sobra de largo.
-- Neon Free tier: 0.5 GB storage + autosuspend tras inactividad → más que suficiente para esta app (transacciones JSON ocupan KBs).
-- **Total: 0 €/mes** en uso normal.
+## Cambiar la contraseña
+
+⚠️ Cuidado: cambiar `APP_PASSWORD_HASH` sin más **invalida la KEK_pw**, así que
+el wrapped_dek_pw existente deja de poder descifrarse con la nueva contraseña.
+Procedimiento seguro:
+
+1. **Si tienes passkey registrada**: cambia el hash, redeploya, entra con
+   passkey (que sigue funcionando porque tiene su propio wrapped DEK). Una vez
+   dentro, abre la consola del navegador y ejecuta `bootstrapEncryption(nuevaContraseña, null)` — actualizará el wrapped_dek_pw para la nueva contraseña.
+2. **Si NO tienes passkey**: la única opción segura es exportar los datos
+   antes (manualmente desde el SQL Editor de Neon ya no se puede — están
+   cifrados), o aceptar la pérdida. Por eso **registra al menos una passkey en cuanto puedas.**
+
+> Mejora futura prevista: UI dedicada "cambiar contraseña" que re-envuelva el
+> DEK con la nueva KEK_pw sin necesidad de consola.
 
 ## Estructura
 
 ```
 portfolio-app/
 ├── public/
-│   └── index.html               # La PWA completa
-├── netlify/
-│   └── functions/
-│       ├── _auth.js             # Helper compartido JWT
-│       ├── login.js             # POST /api/login
-│       ├── data-get.js          # GET /api/data-get
-│       └── data-save.js         # POST /api/data-save
-├── scripts/
-│   └── hash-password.js         # Generador de hash bcrypt
-├── schema.sql                   # Schema Neon
-├── netlify.toml                 # Config Netlify
+│   ├── index.html
+│   ├── styles.css
+│   └── js/
+│       ├── app.js           # Bootstrap + flujos de login (password + passkey)
+│       ├── crypto.js        # PBKDF2 / AES-GCM / wrap-unwrap
+│       ├── passkeys.js      # WebAuthn + extensión PRF
+│       ├── state.js         # Estado global + DEK en memoria/sessionStorage
+│       ├── sync.js          # Cifrado de payload + debounced save
+│       └── ...
+├── netlify/functions/
+│   ├── _auth.js
+│   ├── _webauthn.js
+│   ├── login.js
+│   ├── data-get.js
+│   ├── data-save.js
+│   ├── passkey-register-start.js
+│   ├── passkey-register-finish.js
+│   ├── passkey-login-start.js
+│   ├── passkey-login-finish.js
+│   ├── passkey-list.js
+│   └── passkey-delete.js
+├── scripts/hash-password.js
+├── schema.sql
+├── netlify.toml
 ├── package.json
 └── README.md
 ```
 
 ## Seguridad
-- ✅ Password nunca viaja sin TLS (Netlify HTTPS por defecto).
-- ✅ Password almacenada solo como hash bcrypt (cost 12).
-- ✅ Rate limiting: 5 intentos fallidos/10min por IP → 429.
-- ✅ JWT firmado con `JWT_SECRET`, expira en 1h.
-- ✅ `sessionStorage` (no `localStorage`) para el token → se borra al cerrar Safari.
-- ✅ Sanitización de payloads en `data-save` (límite 500KB, máx 5000 txs).
-- ✅ Auditoría de logins en tabla `login_attempts`.
-
-## Cambiar la contraseña
-1. Volver a ejecutar `npm run hash-password` localmente.
-2. Actualizar la variable `APP_PASSWORD_HASH` en Netlify.
-3. Redeploy.
+- Datos cifrados E2E (AES-GCM 256). El servidor nunca ve transacciones en claro.
+- Clave derivada con PBKDF2-SHA256, 600.000 iteraciones (OWASP 2023).
+- Passkeys WebAuthn con `userVerification: required` y `residentKey: required`.
+- Verificación server-side completa de attestation + assertion vía `@simplewebauthn/server`.
+- Contadores anti-replay actualizados en cada login con passkey.
+- Retos WebAuthn de un único uso, TTL 5 min, persistidos en `webauthn_challenges`.
+- Rate limiting: 5 intentos fallidos / 10 min por IP → 429 (sólo password; passkey usa userVerification del autenticador).
+- JWT firmado con `JWT_SECRET`, expira en 1h.
+- `sessionStorage` (token + DEK) — se borra al cerrar Safari/PWA.
+- Sanitización de payloads en `data-save` (límite 800KB).
+- Auditoría de logins en `login_attempts` con método (`password` / `passkey`).
 
 ## Troubleshooting
 
-**"Server misconfigured"** → te falta `JWT_SECRET` o `APP_PASSWORD_HASH`. Revisa env vars y haz redeploy.
+**"Server misconfigured"** → falta `JWT_SECRET` o `APP_PASSWORD_HASH`. Revisa env vars y haz redeploy.
 
-**El login falla pero la contraseña es correcta** → asegúrate de no haber copiado espacios extra al pegar el hash. Empieza por `$2a$12$` o `$2b$12$`.
+**"No se pudo descifrar (¿contraseña cambiada?)"** → has cambiado `APP_PASSWORD_HASH` sin re-envolver el DEK. Entra con passkey si la tienes (sección *Cambiar la contraseña*).
 
-**No carga datos** → comprueba que ejecutaste `schema.sql` en Neon.
+**"Este autenticador no soporta la extensión PRF"** → necesitas iOS 18+ / Safari 18+ / Chrome 132+ con autenticador interno. En iOS 17 la extensión PRF aún no estaba disponible.
 
-**Rate limit** → si te bloqueaste, ve al SQL Editor de Neon y ejecuta:
+**Rate limit** → si te bloqueaste, en el SQL Editor de Neon:
 ```sql
 DELETE FROM login_attempts WHERE success = false AND created_at > now() - interval '10 minutes';
 ```
+
+**Borrar todas las passkeys (pánico)** → SQL Editor:
+```sql
+DELETE FROM passkeys;
+```
+La próxima vez tendrás que entrar con contraseña y volver a registrarlas.
+
+**Reset total del cifrado (vuelve a empezar — destruye datos)** → SQL Editor:
+```sql
+UPDATE portfolio_data SET
+  kdf_salt = NULL, kdf_iterations = NULL, wrapped_dek_pw = NULL,
+  enc_iv = NULL, enc_ciphertext = NULL, schema_version = 0,
+  txs = '[]'::jsonb, prices = '{}'::jsonb,
+  price_meta = '{}'::jsonb, fx_cache = '{}'::jsonb
+WHERE id = 'main';
+DELETE FROM passkeys;
+```
+
+## Coste estimado
+- Netlify Free: 100GB ancho de banda + 125k invocaciones/mes.
+- Neon Free: 0.5 GB + autosuspend.
+- **Total: 0 €/mes** en uso normal.

@@ -1,9 +1,20 @@
 // Punto de entrada. Orquesta auth, hidratación de estado, renderizado y listeners.
 
 import { TOKEN_KEY, API_BASE, REFRESH_INTERVAL_MS } from './constants.js';
-import { authToken, setAuthToken, hydrateFromServer, priceMeta } from './state.js';
+import {
+  authToken, setAuthToken, hydrateFromServer, priceMeta,
+  setDek, restoreDekFromSession, dek,
+} from './state.js';
 import { showLogin, showApp, clearToken, isTokenValid } from './auth.js';
-import { loadFromServer, maybeMigrateLocalData } from './sync.js';
+import {
+  decryptServerBlob, bootstrapEncryption, maybeMigrateLocalData,
+  showSync, hideSync,
+} from './sync.js';
+import { apiCall } from './api.js';
+import {
+  deriveKekFromPassword, unwrapDek, b64decode,
+} from './crypto.js';
+import { isPasskeySupported, loginWithPasskey, registerPasskey } from './passkeys.js';
 import { renderDashboard } from './dashboard.js';
 import { renderFees } from './fees.js';
 import { renderHistory } from './history.js';
@@ -40,27 +51,18 @@ function initApp() {
   renderFees();
   updateFormUI();
 
-  // Listeners del formulario y de los filtros
   setupFormListeners();
   setupFilterListeners(renderDashboard);
-
-  // Menú lateral + toggle de tema
   setupMenu();
-
-  // Botón "Actualizar precios" del menú
   setupMenuRefresh();
-
-  // Modal de gráfico ampliado
+  setupMenuPasskey();
   setupChartModal();
 
-  // Auto-refresh de precios
   refreshAllPrices(true);
   startAutoRefresh();
 
-  // Refresh al volver a primer plano
   document.addEventListener('visibilitychange', onVisibilityChange);
 
-  // Edad de precios cada minuto
   setInterval(() => {
     if (!isAutoRefreshing()) updateRefreshUI('refresh-text');
   }, 60000);
@@ -69,12 +71,10 @@ function initApp() {
 function setupMenuRefresh() {
   const btn = document.getElementById('menuRefreshBtn');
   const hint = document.getElementById('menuRefreshHint');
-  const icon = document.getElementById('menuRefreshIcon');
   if (!btn) return;
   btn.addEventListener('click', async () => {
     if (isAutoRefreshing()) return;
     closeSideMenu();
-    // Pequeño feedback en el propio item por si el usuario reabre el menú durante la carga
     btn.classList.add('loading');
     if (hint) hint.textContent = 'Actualizando…';
     try {
@@ -91,9 +91,47 @@ function setupMenuRefresh() {
   });
 }
 
+function setupMenuPasskey() {
+  const btn = document.getElementById('menuPasskeyBtn');
+  const hint = document.getElementById('menuPasskeyHint');
+  if (!btn) return;
+  if (!isPasskeySupported()) {
+    btn.disabled = true;
+    if (hint) hint.textContent = 'No soportado en este dispositivo';
+    return;
+  }
+  btn.addEventListener('click', async () => {
+    if (!dek) {
+      if (hint) hint.textContent = 'Inicia sesión primero';
+      return;
+    }
+    closeSideMenu();
+    btn.classList.add('loading');
+    if (hint) hint.textContent = 'Registrando…';
+    try {
+      const name = prompt('Nombre para esta passkey (ej. "iPhone Daniel"):', 'iPhone') || 'Passkey';
+      await registerPasskey({
+        authHeader: 'Bearer ' + authToken,
+        dek,
+        name,
+      });
+      if (hint) hint.textContent = '✓ Registrada';
+      alert('Passkey registrada. La próxima vez podrás entrar con Face ID.');
+    } catch (err) {
+      console.error(err);
+      if (hint) hint.textContent = 'Falló: ' + err.message;
+      alert('No se pudo registrar la passkey:\n' + err.message);
+    } finally {
+      btn.classList.remove('loading');
+      setTimeout(() => {
+        if (hint) hint.textContent = 'Registrar Face ID / Touch ID';
+      }, 3200);
+    }
+  });
+}
+
 function onVisibilityChange() {
   if (document.visibilityState === 'visible') {
-    // Si el token expiró mientras la app estaba en background → re-login
     if (authToken && !isTokenValid(authToken)) {
       clearToken();
       stopAutoRefresh();
@@ -113,7 +151,34 @@ function onVisibilityChange() {
   }
 }
 
-// ============ LOGIN FLOW ============
+// ============ LOGIN FLOWS ============
+
+async function loadAndDecryptAfterLogin(loginResponse, password) {
+  // loginResponse.crypto = { schemaVersion, kdfSalt, kdfIterations, wrappedDekPw, encIv, encCiphertext }
+  // loginResponse.legacy = { txs, prices, priceMeta, fxCache }  (sólo si schemaVersion === 0)
+  const cs = loginResponse.crypto;
+  if (!cs || cs.schemaVersion === 0) {
+    // Cuenta sin cifrar todavía → bootstrap
+    showSync('Activando cifrado...', '');
+    await bootstrapEncryption(password, loginResponse.legacy || null);
+    hideSync();
+    hydrateFromServer(loginResponse.legacy || {});
+    return;
+  }
+  // Descifrar con password
+  const saltBytes = b64decode(cs.kdfSalt);
+  const kek = await deriveKekFromPassword(password, saltBytes, cs.kdfIterations);
+  let newDek;
+  try {
+    newDek = await unwrapDek(cs.wrappedDekPw, kek);
+  } catch (err) {
+    throw new Error('No se pudo descifrar (¿contraseña cambiada?)');
+  }
+  await setDek(newDek);
+  const data = await decryptServerBlob({ encIv: cs.encIv, encCiphertext: cs.encCiphertext });
+  hydrateFromServer(data);
+}
+
 async function handleLogin(e) {
   e.preventDefault();
   const password = document.getElementById('loginPassword').value;
@@ -136,9 +201,9 @@ async function handleLogin(e) {
     setAuthToken(data.token);
     sessionStorage.setItem(TOKEN_KEY, data.token);
 
-    let serverData = await loadFromServer();
-    serverData = await maybeMigrateLocalData(serverData);
-    hydrateFromServer(serverData);
+    await loadAndDecryptAfterLogin(data, password);
+    // Migración localStorage (sólo si quedaban datos de la versión muy antigua)
+    await maybeMigrateLocalData({ txs: [], prices: {} });
 
     initApp();
     showApp();
@@ -150,29 +215,76 @@ async function handleLogin(e) {
   }
 }
 
-// ============ AUTO-LOGIN AL ARRANCAR ============
-// Política: cada vez que se abra la app pedir contraseña.
-// Como sessionStorage se borra al cerrar Safari/PWA, el simple hecho de
-// arrancar fresco fuerza re-login. Si hay token persistente (recarga sin
-// cerrar app), validamos su edad: si > 1h, forzamos login.
+async function handlePasskeyLogin() {
+  const errEl = document.getElementById('loginError');
+  const btn = document.getElementById('passkeyLoginBtn');
+  errEl.textContent = '';
+  if (btn) { btn.disabled = true; btn.dataset.prevText = btn.textContent; btn.textContent = 'Esperando Face ID…'; }
+  try {
+    const { token, dek: pkDek, encIv, encCiphertext } = await loginWithPasskey();
+    setAuthToken(token);
+    sessionStorage.setItem(TOKEN_KEY, token);
+    await setDek(pkDek);
+    const data = await decryptServerBlob({ encIv, encCiphertext });
+    hydrateFromServer(data);
+    initApp();
+    showApp();
+  } catch (err) {
+    errEl.textContent = err.message;
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = btn.dataset.prevText || 'Entrar con Face ID'; }
+  }
+}
+
+// ============ AUTO-LOGIN ============
 async function tryAutoLogin() {
   const token = sessionStorage.getItem(TOKEN_KEY);
   if (!token || !isTokenValid(token)) {
     if (token) sessionStorage.removeItem(TOKEN_KEY);
+    await prepareLoginScreen();
     showLogin();
     return;
   }
   setAuthToken(token);
+  // Necesitamos DEK para descifrar. Si no está en sessionStorage, forzamos re-login.
+  const restored = await restoreDekFromSession();
+  if (!restored) {
+    clearToken();
+    await prepareLoginScreen();
+    showLogin();
+    return;
+  }
   try {
-    let serverData = await loadFromServer();
-    serverData = await maybeMigrateLocalData(serverData);
-    hydrateFromServer(serverData);
+    const data = await apiCall('/data-get');
+    if (data.schemaVersion === 0) {
+      // No debería pasar si la sesión existe, pero por si acaso forzamos re-login.
+      clearToken();
+      await prepareLoginScreen();
+      showLogin();
+      return;
+    }
+    const decrypted = await decryptServerBlob({ encIv: data.encIv, encCiphertext: data.encCiphertext });
+    hydrateFromServer(decrypted);
     initApp();
     showApp();
-  } catch {
+  } catch (err) {
+    console.warn('auto-login failed:', err);
     clearToken();
+    await prepareLoginScreen();
     showLogin();
   }
+}
+
+async function prepareLoginScreen() {
+  // Mostrar/ocultar botón de passkey según soporte y existencia de credenciales
+  const btn = document.getElementById('passkeyLoginBtn');
+  if (!btn) return;
+  if (!isPasskeySupported()) {
+    btn.style.display = 'none';
+    return;
+  }
+  // Optimista: lo mostramos siempre; si no hay passkeys el servidor responde 404
+  btn.style.display = 'flex';
 }
 
 // ============ NAVIGATION (tabs) ============
@@ -188,9 +300,6 @@ function setupTabNav() {
   });
 }
 
-// ============ EXPOSE INLINE HANDLERS ============
-// Los botones del HTML siguen usando `onclick="..."` por simplicidad —
-// exponemos aquí las funciones que necesitan estar disponibles globalmente.
 function exposeInlineHandlers() {
   window.dismissHint = dismissHint;
   window.toggleFilterPanel = toggleFilterPanel;
@@ -205,5 +314,7 @@ initTheme();
 setupTabNav();
 exposeInlineHandlers();
 document.getElementById('loginForm').addEventListener('submit', handleLogin);
+const passkeyBtn = document.getElementById('passkeyLoginBtn');
+if (passkeyBtn) passkeyBtn.addEventListener('click', handlePasskeyLogin);
 setTimeout(() => maybeShowHint(), 1000);
 tryAutoLogin();
