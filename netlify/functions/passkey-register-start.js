@@ -44,6 +44,9 @@ exports.handler = async (event) => {
     userDisplayName: 'Daniel',
     attestationType: 'none',
     authenticatorSelection: {
+      // Forzamos autenticador integrado del dispositivo (Face ID / Touch ID).
+      // Evita que iOS ofrezca el flujo cross-device con QR.
+      authenticatorAttachment: 'platform',
       residentKey: 'required',
       userVerification: 'required',
     },
