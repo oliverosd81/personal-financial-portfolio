@@ -1,0 +1,56 @@
+// POST /api/passkey-login-start → { options, allow: [{credentialId, prfSalt}] }
+//
+// No requiere autenticación (es el inicio de sesión). Sólo devuelve el reto y
+// el conjunto de passkeys conocidas + sus prfSalt, para que el cliente pueda
+// pedir el PRF correcto al autenticador.
+
+const { generateAuthenticationOptions } = require('@simplewebauthn/server');
+const { neon } = require('@netlify/neon');
+const { getRp, storeChallenge } = require('./_webauthn');
+
+const sql = neon();
+
+exports.handler = async (event) => {
+  const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
+
+  if (event.httpMethod !== 'POST') {
+    return { statusCode: 405, headers, body: JSON.stringify({ error: 'Method not allowed' }) };
+  }
+
+  const { rpID } = getRp(event);
+
+  let rows;
+  try {
+    rows = await sql`SELECT credential_id, transports, prf_salt FROM passkeys`;
+  } catch (err) {
+    console.error('passkeys lookup failed', err);
+    return { statusCode: 500, headers, body: JSON.stringify({ error: 'No se pudo leer passkeys' }) };
+  }
+
+  if (!rows || rows.length === 0) {
+    return { statusCode: 404, headers, body: JSON.stringify({ error: 'No hay passkeys registradas' }) };
+  }
+
+  const allow = rows.map(r => ({
+    credentialId: r.credential_id,
+    prfSalt: r.prf_salt,
+  }));
+
+  const options = await generateAuthenticationOptions({
+    rpID,
+    userVerification: 'required',
+    allowCredentials: rows.map(r => ({
+      id: r.credential_id,
+      type: 'public-key',
+      transports: r.transports || undefined,
+    })),
+    extensions: {
+      // El cliente añadirá prf.eval.first con el salt correspondiente.
+      prf: {},
+    },
+  });
+
+  await storeChallenge(options.challenge, 'authentication');
+
+  return { statusCode: 200, headers, body: JSON.stringify({ options, allow }) };
+};

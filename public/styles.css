@@ -1075,6 +1075,18 @@ header h1 em {
   border: 1px solid var(--border);
 }
 
+.btn-secondary {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  display: flex;
+}
+
+.btn-secondary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .btn-danger {
   background: var(--red);
   color: #fff;

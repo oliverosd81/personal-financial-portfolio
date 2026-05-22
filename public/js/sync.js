@@ -1,8 +1,14 @@
-// Sincronización con el backend: indicador de UI, debounce de guardado y migración.
+// Sincronización con el backend cifrada extremo-a-extremo.
+// El servidor sólo ve ciphertext; el descifrado ocurre en el cliente con el DEK
+// cargado en memoria tras login (password o passkey).
 
 import { SAVE_DEBOUNCE_MS, STORAGE_LEGACY, STORAGE_MIGRATED } from './constants.js';
-import { txs, prices, priceMeta, fxCache } from './state.js';
+import { txs, prices, priceMeta, fxCache, dek, setDek } from './state.js';
 import { apiCall } from './api.js';
+import {
+  encryptJson, decryptJson, generateDek, deriveKekFromPassword, wrapDek,
+  randomBytes, b64encode, KDF_ITERATIONS,
+} from './crypto.js';
 
 let pendingSave = null;
 let saveDebounceTimer = null;
@@ -29,16 +35,21 @@ export function scheduleSave() {
 
 async function doSave() {
   if (pendingSave) {
-    // Si ya hay un save en curso, esperar y reintentar al final
     await pendingSave;
     return scheduleSave();
+  }
+  if (!dek) {
+    console.warn('doSave: DEK no disponible, abortando');
+    showSync('Sesión expirada', 'error');
+    return;
   }
   showSync('Guardando...', '');
   pendingSave = (async () => {
     try {
+      const blob = await encryptJson({ txs, prices, priceMeta, fxCache }, dek);
       const res = await apiCall('/data-save', {
         method: 'POST',
-        body: JSON.stringify({ txs, prices, priceMeta, fxCache }),
+        body: JSON.stringify({ encIv: blob.iv, encCiphertext: blob.ct }),
       });
       lastSavedAt = res.updatedAt;
       showSync('Guardado', 'ok');
@@ -52,20 +63,41 @@ async function doSave() {
   await pendingSave;
 }
 
-export async function loadFromServer() {
-  showSync('Cargando datos...', '');
-  try {
-    const data = await apiCall('/data-get');
-    hideSync();
-    return data;
-  } catch (err) {
-    showSync('Error al cargar', 'error');
-    throw err;
+// Descifra el blob recibido del servidor usando el DEK cargado.
+// Devuelve {txs, prices, priceMeta, fxCache}.
+export async function decryptServerBlob({ encIv, encCiphertext }) {
+  if (!dek) throw new Error('DEK no cargado');
+  if (!encIv || !encCiphertext) {
+    return { txs: [], prices: {}, priceMeta: {}, fxCache: {} };
   }
+  return decryptJson({ iv: encIv, ct: encCiphertext }, dek);
 }
 
-// Si hay datos en localStorage Y el servidor está vacío, migrar.
-// Devuelve los datos finales a usar (migrados o los originales del servidor).
+// Bootstrap: convierte una cuenta legacy (datos en claro en el servidor) a
+// formato cifrado. Genera DEK + KEK desde la contraseña y guarda todo cifrado.
+export async function bootstrapEncryption(password, legacyData) {
+  const salt = randomBytes(16);
+  const kek = await deriveKekFromPassword(password, salt, KDF_ITERATIONS);
+  const newDek = await generateDek();
+  await setDek(newDek);
+
+  const wrappedDekPw = await wrapDek(newDek, kek);
+  const blob = await encryptJson(legacyData || { txs: [], prices: {}, priceMeta: {}, fxCache: {} }, newDek);
+
+  await apiCall('/data-save', {
+    method: 'POST',
+    body: JSON.stringify({
+      kdfSalt: b64encode(salt),
+      kdfIterations: KDF_ITERATIONS,
+      wrappedDekPw,
+      encIv: blob.iv,
+      encCiphertext: blob.ct,
+    }),
+  });
+}
+
+// Migración de localStorage (versión legacy de la app pre-servidor).
+// Sólo se ejecuta tras bootstrap: ya tenemos DEK y servidor cifrado.
 export async function maybeMigrateLocalData(serverData) {
   const hasServerData = serverData && (
     (serverData.txs && serverData.txs.length > 0) ||
@@ -82,14 +114,19 @@ export async function maybeMigrateLocalData(serverData) {
 
   const ok = confirm(
     `Se han detectado ${localTxs.length} movimientos guardados localmente.\n\n` +
-    '¿Quieres migrarlos al servidor? (Recomendado)'
+    '¿Quieres migrarlos al servidor cifrado? (Recomendado)'
   );
   if (!ok) return serverData;
 
   showSync('Migrando datos...', '');
   try {
+    if (!dek) throw new Error('DEK no disponible');
     const payload = { txs: localTxs, prices: localPrices, priceMeta: localMeta, fxCache: localFx };
-    await apiCall('/data-save', { method: 'POST', body: JSON.stringify(payload) });
+    const blob = await encryptJson(payload, dek);
+    await apiCall('/data-save', {
+      method: 'POST',
+      body: JSON.stringify({ encIv: blob.iv, encCiphertext: blob.ct }),
+    });
     localStorage.setItem(STORAGE_MIGRATED, '1');
     showSync('Migración OK', 'ok');
     return payload;
