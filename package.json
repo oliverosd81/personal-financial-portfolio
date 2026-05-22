@@ -1,6 +1,6 @@
 {
   "name": "portfolio-app",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Portfolio de inversiones personal - Daniel",
   "private": true,
   "scripts": {

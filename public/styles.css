@@ -1539,6 +1539,15 @@ html.theme-light .menu-item-action:active .menu-item-icon {
   color: var(--accent);
 }
 
+.menu-item-danger .menu-item-label {
+  color: var(--red);
+}
+
+.menu-item-danger:active .menu-item-icon {
+  color: var(--red);
+  border-color: rgba(255, 80, 80, 0.35);
+}
+
 .side-menu-footer {
   padding: 14px 22px calc(14px + var(--safe-bottom));
   border-top: 1px solid var(--border-soft);

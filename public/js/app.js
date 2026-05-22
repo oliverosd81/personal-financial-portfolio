@@ -56,6 +56,7 @@ function initApp() {
   setupMenu();
   setupMenuRefresh();
   setupMenuPasskey();
+  setupMenuLogout();
   setupChartModal();
 
   refreshAllPrices(true);
@@ -127,6 +128,18 @@ function setupMenuPasskey() {
         if (hint) hint.textContent = 'Registrar Face ID / Touch ID';
       }, 3200);
     }
+  });
+}
+
+function setupMenuLogout() {
+  const btn = document.getElementById('menuLogoutBtn');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    closeSideMenu();
+    stopAutoRefresh();
+    clearToken();
+    prepareLoginScreen();
+    showLogin();
   });
 }
 
