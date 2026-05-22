@@ -42,7 +42,12 @@ exports.handler = async (event) => {
     allowCredentials: rows.map(r => ({
       id: r.credential_id,
       type: 'public-key',
-      transports: r.transports || undefined,
+      // Si la passkey se registró sin transports (Safari < 18 a veces no los
+      // expone), por defecto avisamos a iOS de que es local ("internal").
+      // Sin este hint Safari ofrece el flujo cross-device con QR.
+      transports: Array.isArray(r.transports) && r.transports.length > 0
+        ? r.transports
+        : ['internal'],
     })),
     extensions: {
       // El cliente añadirá prf.eval.first con el salt correspondiente.

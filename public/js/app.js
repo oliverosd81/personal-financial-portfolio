@@ -276,15 +276,19 @@ async function tryAutoLogin() {
 }
 
 async function prepareLoginScreen() {
-  // Mostrar/ocultar botón de passkey según soporte y existencia de credenciales
+  // Mostrar/ocultar botón de passkey según soporte Y existencia de credenciales
   const btn = document.getElementById('passkeyLoginBtn');
   if (!btn) return;
-  if (!isPasskeySupported()) {
-    btn.style.display = 'none';
-    return;
+  btn.style.display = 'none';
+  if (!isPasskeySupported()) return;
+  try {
+    const res = await fetch(API_BASE + '/passkey-status', { cache: 'no-store' });
+    if (!res.ok) return;
+    const { hasPasskeys } = await res.json();
+    if (hasPasskeys) btn.style.display = 'flex';
+  } catch {
+    // En caso de error de red dejamos el botón oculto: el password sigue funcionando.
   }
-  // Optimista: lo mostramos siempre; si no hay passkeys el servidor responde 404
-  btn.style.display = 'flex';
 }
 
 // ============ NAVIGATION (tabs) ============
