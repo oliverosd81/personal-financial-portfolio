@@ -1,0 +1,103 @@
+# Changelog
+
+Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
+y versionado [SemVer](https://semver.org/lang/es/).
+
+## [0.1.3] — 2026-05-25
+
+### Añadido
+- Botón **"Cerrar sesión"** en el menú lateral: limpia el token de sesión, el DEK
+  en memoria y en `sessionStorage`, para el auto-refresh y vuelve a la pantalla
+  de login.
+
+## [0.1.2] — 2026-05-25
+
+### Corregido
+- Bug crítico en passkeys: `@simplewebauthn/server` v10 expone `credentialID`
+  como `Base64URLString` (string), no como `Buffer`. El código previo aplicaba
+  una segunda codificación sobre la string, generando un ID corrupto que iOS
+  no podía emparejar con iCloud Keychain. Resultado: Safari mostraba el flujo
+  cross-device QR en lugar de Face ID.
+  - Las passkeys creadas antes de este fix son inservibles: hay que borrarlas
+    (`DELETE FROM passkeys;`) y volver a registrar.
+
+## [0.1.1] — 2026-05-25
+
+### Añadido
+- Endpoint público `/api/passkey-status` para que el login screen muestre el
+  botón **"Entrar con Face ID"** sólo cuando hay al menos una passkey registrada.
+
+### Cambiado
+- Registro de passkey fuerza `authenticatorAttachment: 'platform'` para que iOS
+  use Face ID/Touch ID locales en vez de ofrecer el flujo cross-device con QR.
+- En el login WebAuthn, por defecto se anuncian `transports: ['internal']` si la
+  BD no almacenó los transports al registrarse (Safari < 18 los omitía).
+
+## [0.1.0] — 2026-05-25
+
+### Añadido
+- **Cifrado end-to-end** de los datos del portfolio: AES-GCM 256 en el navegador.
+  El servidor sólo persiste ciphertext + IV; nunca ve transacciones en claro.
+- Derivación de clave (KEK) desde la contraseña con PBKDF2-SHA256, 600.000
+  iteraciones (OWASP 2023). La KEK envuelve un DEK aleatorio que cifra los datos.
+- **Passkeys WebAuthn** (Face ID / Touch ID) opcionales, con extensión PRF para
+  derivar una segunda KEK que envuelve el mismo DEK — permite recuperar acceso
+  sin contraseña tras enrolar el biométrico.
+- Verificación server-side completa de attestation y assertion vía
+  `@simplewebauthn/server` v10.
+- Bootstrap automático en primer login post-upgrade: el cliente cifra los datos
+  legacy y los reemplaza sin pérdida.
+- Nuevas tablas `passkeys` y `webauthn_challenges`; nuevas columnas en
+  `portfolio_data` (`kdf_salt`, `kdf_iterations`, `wrapped_dek_pw`, `enc_iv`,
+  `enc_ciphertext`, `schema_version`).
+- UI: botón **"Entrar con Face ID / passkey"** en login; item **"Passkey"** en
+  el menú lateral para registrar.
+
+### Cambiado
+- `login.js` ahora devuelve el material criptográfico (kdfSalt, wrappedDekPw,
+  encIv, encCiphertext) además del JWT.
+- `data-get.js` / `data-save.js` operan sobre ciphertext en vez de JSON en claro.
+- `data-save.js` añade modo bootstrap para inicializar el cifrado E2E.
+- `login_attempts` incluye columna `method` (`password` | `passkey`).
+- Límite de payload en `data-save` subido a 800KB (ciphertext es ligeramente más
+  grande que el plaintext).
+
+### Seguridad
+- `sessionStorage` aloja token + DEK exportado: se borra al cerrar Safari/PWA.
+- Retos WebAuthn de un único uso, TTL 5 min, persistidos en BD.
+- Contadores anti-replay actualizados en cada login con passkey.
+
+## [0.0.3] — Pre-changelog
+
+### Añadido
+- Botón **"Actualizar precios"** en el menú lateral.
+- Donut de distribución ordenado por valor.
+
+### Corregido
+- Cache busting en assets y headers `no-cache` para HTML (iOS PWA cacheaba
+  versiones antiguas).
+
+## [0.0.2] — Pre-changelog
+
+### Añadido
+- Gráfico mensual ampliable a pantalla completa con tipos (línea, área apilada,
+  barras, comparativa %), filtros por rango y por activo, y tooltips.
+- Menú lateral con toggle de modo claro/oscuro y versión de la app.
+
+### Cambiado
+- Precios Yahoo Finance se obtienen vía una Netlify Function propia en vez de
+  allorigins (mayor fiabilidad y CORS controlado).
+
+## [0.0.1] — Pre-changelog
+
+### Añadido
+- Versión inicial: PWA monoarchivo, login con contraseña hasheada (bcrypt) +
+  JWT 1h, datos en Neon Postgres como JSON en claro.
+- Panel de filtros y ordenación de activos.
+- Backend: 3 Netlify Functions (`login`, `data-get`, `data-save`).
+- Frontend refactorizado de un único `index.html` a módulos ES.
+
+[0.1.3]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.2...v0.1.3
+[0.1.2]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.1...v0.1.2
+[0.1.1]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.0...v0.1.1
+[0.1.0]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.0.3...v0.1.0
