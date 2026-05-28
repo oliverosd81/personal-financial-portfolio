@@ -3,6 +3,17 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.1.6] — 2026-05-28
+
+### Cambiado
+- **Cloudflare Web Analytics** migrado de auto-inject a **snippet manual**.
+  El RUM en el dashboard de CF se configuró como "Habilitar con la instalación
+  del snippet JS"; el `<script defer src="...beacon.min.js" data-cf-beacon>`
+  se incrusta directamente en `index.html` antes de `</body>`.
+- La CSP elimina el hash SHA-256 (`sha256-+041uo...`) que toleraba el loader
+  inline en v0.1.5. `script-src` queda como `'self' https://static.cloudflareinsights.com`
+  sin hashes — más mantenible y a prueba de rotación de snippets por parte de CF.
+
 ## [0.1.5] — 2026-05-28
 
 ### Corregido
@@ -126,6 +137,7 @@ y versionado [SemVer](https://semver.org/lang/es/).
 - Backend: 3 Netlify Functions (`login`, `data-get`, `data-save`).
 - Frontend refactorizado de un único `index.html` a módulos ES.
 
+[0.1.6]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.2...v0.1.3
