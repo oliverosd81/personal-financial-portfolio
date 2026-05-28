@@ -17,8 +17,8 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,600;9..144,800&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=0.1.3">
-  <script type="module" src="./js/app.js?v=0.1.3"></script>
+  <link rel="stylesheet" href="./styles.css?v=0.1.4">
+  <script type="module" src="./js/app.js?v=0.1.4"></script>
 </head>
 
 <body>
@@ -47,7 +47,7 @@
         </button>
       </form>
       <div class="login-footer mono">cifrado E2E · sólo accesible para ti</div>
-      <div class="login-version mono" id="loginVersion">v0.1.3</div>
+      <div class="login-version mono" id="loginVersion">v0.1.4</div>
     </div>
   </div>
 
@@ -132,7 +132,7 @@
           </span>
         </button>
       </div>
-      <div class="side-menu-footer mono" id="appVersion">v0.1.3</div>
+      <div class="side-menu-footer mono" id="appVersion">v0.1.4</div>
     </aside>
 
     <div class="total-card">
@@ -145,7 +145,7 @@
     </div>
 
     <div id="installHint" class="install-hint" style="display:none">
-      <button class="close" onclick="dismissHint()">×</button>
+      <button class="close" id="hintCloseBtn" type="button">×</button>
       <strong>Instalar como app:</strong> en Safari toca <strong>Compartir</strong> → <strong>Añadir a pantalla de
         inicio</strong>
     </div>
@@ -185,7 +185,7 @@
       <div class="section-label">
         <span>Activos</span>
         <div class="section-actions">
-          <button class="refresh-btn" id="filterBtn" onclick="toggleFilterPanel()" title="Filtrar y ordenar"
+          <button class="refresh-btn" id="filterBtn" type="button" title="Filtrar y ordenar"
             aria-label="Filtrar y ordenar">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
               stroke-linecap="round" stroke-linejoin="round">
@@ -195,7 +195,7 @@
             </svg>
             <span id="filterStatus" class="filter-status"></span>
           </button>
-          <button class="refresh-btn" id="refreshBtn" onclick="refreshAllPrices(false)"
+          <button class="refresh-btn" id="refreshBtn" type="button"
             title="Actualizar precios ahora">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
               stroke-linecap="round" stroke-linejoin="round">
@@ -239,7 +239,7 @@
           </div>
         </div>
 
-        <button class="filter-reset" onclick="resetFilters()">Restablecer</button>
+        <button class="filter-reset" id="filterResetBtn" type="button">Restablecer</button>
       </div>
       <div id="assetsList"></div>
     </div>
@@ -291,7 +291,7 @@
           <input type="date" id="txDate" />
         </div>
         <div class="rate-hint" id="pnlPreview" style="display:none"></div>
-        <button class="btn" onclick="addTx()">Registrar aportación</button>
+        <button class="btn" id="submitTxBtn" type="button">Registrar aportación</button>
       </div>
       <div class="install-hint" id="formHelp">
         <strong>Cómo funciona:</strong> introduce el importe que aportaste en su moneda original. Si eliges
@@ -307,7 +307,7 @@
           <div class="chart-title display">actualizar <em>precios</em></div>
         </div>
         <div id="priceUpdater"></div>
-        <button class="btn" onclick="savePrices()" style="margin-top:14px">Guardar precios</button>
+        <button class="btn" id="savePricesBtn" type="button" style="margin-top:14px">Guardar precios</button>
       </div>
       <div class="install-hint">
         <strong>Auto:</strong> los precios se actualizan automáticamente al abrir la app y cada 15 min mientras esté

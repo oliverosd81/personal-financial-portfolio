@@ -317,19 +317,25 @@ function setupTabNav() {
   });
 }
 
-function exposeInlineHandlers() {
-  window.dismissHint = dismissHint;
-  window.toggleFilterPanel = toggleFilterPanel;
-  window.refreshAllPrices = refreshAllPrices;
-  window.resetFilters = () => resetFilters(renderDashboard);
-  window.addTx = addTx;
-  window.savePrices = savePrices;
+// Reemplaza los antiguos onclick="..." del HTML por listeners explícitos —
+// requisito para servir bajo una CSP estricta sin 'unsafe-inline' en script-src.
+function setupActionButtons() {
+  const bind = (id, handler) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('click', handler);
+  };
+  bind('hintCloseBtn', dismissHint);
+  bind('filterBtn', toggleFilterPanel);
+  bind('refreshBtn', () => refreshAllPrices(false));
+  bind('filterResetBtn', () => resetFilters(renderDashboard));
+  bind('submitTxBtn', addTx);
+  bind('savePricesBtn', savePrices);
 }
 
 // ============ BOOTSTRAP ============
 initTheme();
 setupTabNav();
-exposeInlineHandlers();
+setupActionButtons();
 document.getElementById('loginForm').addEventListener('submit', handleLogin);
 const passkeyBtn = document.getElementById('passkeyLoginBtn');
 if (passkeyBtn) passkeyBtn.addEventListener('click', handlePasskeyLogin);

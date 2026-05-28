@@ -11,7 +11,15 @@
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
-    Permissions-Policy = "geolocation=(), microphone=(), camera=()"
+    Permissions-Policy = "geolocation=(), microphone=(), camera=(), payment=(), usb=(), magnetometer=(), accelerometer=(), gyroscope=(), interest-cohort=(), browsing-topics=()"
+    # HSTS: 1 año. Añadir `; includeSubDomains` cuando todos los subdominios
+    # de danidev.eu sirvan exclusivamente sobre HTTPS.
+    Strict-Transport-Security = "max-age=31536000"
+    # CSP estricta: script-src sin 'unsafe-inline' tras eliminar onclick inline.
+    # style-src mantiene 'unsafe-inline' por los style="..." atributos de la UI.
+    # connect-src cubre las APIs de mercado consumidas desde el navegador
+    # (Yahoo va vía /api/yahoo-quote, no se lista aquí).
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://api.coingecko.com https://api.frankfurter.dev; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 
 # El HTML debe revalidarse siempre — así los cambios de versión llegan
 # inmediatamente a las PWAs instaladas en iOS (que cachean muy agresivamente).

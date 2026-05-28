@@ -3,6 +3,25 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.1.4] — 2026-05-28
+
+### Seguridad
+- **Content-Security-Policy** estricta en todas las rutas: `default-src 'self'`,
+  `script-src 'self'` (sin `'unsafe-inline'`), `object-src 'none'`,
+  `frame-ancestors 'none'`, `connect-src` acotado a las APIs de mercado
+  consumidas desde el navegador (CoinGecko, Frankfurter). Cualquier XSS pierde
+  el vector de exfiltración del JWT y el DEK desde `sessionStorage`.
+- **Strict-Transport-Security**: `max-age=31536000` (1 año). Previene downgrade
+  a HTTP en MITM. `includeSubDomains` queda pendiente hasta confirmar que todos
+  los subdominios de `danidev.eu` están sobre HTTPS.
+- **Permissions-Policy** ampliada: añadidos `payment`, `usb`, `magnetometer`,
+  `accelerometer`, `gyroscope`, `interest-cohort`, `browsing-topics`.
+
+### Cambiado
+- Eliminados los seis `onclick="..."` inline del `index.html`; los botones de
+  acción se enlazan por `id` mediante `addEventListener` en `app.js`. Requisito
+  para servir bajo CSP sin `'unsafe-inline'` en `script-src`.
+
 ## [0.1.3] — 2026-05-25
 
 ### Añadido
@@ -97,6 +116,7 @@ y versionado [SemVer](https://semver.org/lang/es/).
 - Backend: 3 Netlify Functions (`login`, `data-get`, `data-save`).
 - Frontend refactorizado de un único `index.html` a módulos ES.
 
+[0.1.4]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.0...v0.1.1
