@@ -3,6 +3,16 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.1.5] — 2026-05-28
+
+### Corregido
+- La CSP de v0.1.4 bloqueaba el beacon de **Cloudflare Web Analytics** (proxy
+  CF activo). Se añade `https://static.cloudflareinsights.com` y el hash
+  SHA-256 del loader inline a `script-src`, y `https://cloudflareinsights.com`
+  a `connect-src`. La defensa H-01 se mantiene (sin `'unsafe-inline'`).
+- Si CF actualiza su snippet inline, el hash dejará de coincidir; el navegador
+  mostrará el nuevo hash en consola y bastará con sustituirlo en `netlify.toml`.
+
 ## [0.1.4] — 2026-05-28
 
 ### Seguridad
@@ -116,6 +126,7 @@ y versionado [SemVer](https://semver.org/lang/es/).
 - Backend: 3 Netlify Functions (`login`, `data-get`, `data-save`).
 - Frontend refactorizado de un único `index.html` a módulos ES.
 
+[0.1.5]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.1...v0.1.2

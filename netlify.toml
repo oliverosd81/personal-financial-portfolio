@@ -19,7 +19,11 @@
     # style-src mantiene 'unsafe-inline' por los style="..." atributos de la UI.
     # connect-src cubre las APIs de mercado consumidas desde el navegador
     # (Yahoo va vía /api/yahoo-quote, no se lista aquí).
-    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://api.coingecko.com https://api.frankfurter.dev; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+    # Cloudflare Web Analytics: el proxy CF inyecta beacon.min.js + un loader
+    # inline. Whitelisteamos el dominio y el hash exacto del inline para no
+    # tener que recurrir a 'unsafe-inline'. Si CF actualiza el snippet, el
+    # navegador lanzará un nuevo error con el hash actualizado.
+    Content-Security-Policy = "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com 'sha256-+041uogLJiIDCOU/wdybH/aVNQfImxxliuziWFWwznE='; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://api.coingecko.com https://api.frankfurter.dev https://cloudflareinsights.com; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 
 # El HTML debe revalidarse siempre — así los cambios de versión llegan
 # inmediatamente a las PWAs instaladas en iOS (que cachean muy agresivamente).
