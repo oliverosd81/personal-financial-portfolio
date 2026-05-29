@@ -22,7 +22,10 @@ function verifyAuth(event) {
   if (!match) return { error: unauthorized('Token requerido') };
   
   try {
-    const decoded = jwt.verify(match[1], JWT_SECRET);
+    // Fijar el algoritmo permitido previene algorithm-confusion
+    // (CVE-2022-23529 / 23540 / 23541) si JWT_SECRET pasa accidentalmente
+    // a ser una clave asimétrica.
+    const decoded = jwt.verify(match[1], JWT_SECRET, { algorithms: ['HS256'] });
     return { ok: true, payload: decoded };
   } catch (err) {
     if (err.name === 'TokenExpiredError') {

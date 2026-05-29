@@ -3,6 +3,19 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.1.7] — 2026-05-29
+
+### Seguridad
+- **`jwt.verify` con lista explícita de algoritmos** (`{ algorithms: ['HS256'] }`)
+  en `_auth.js`. Previene *algorithm-confusion attacks*
+  (CVE-2022-23529 / 23540 / 23541) ante un futuro cambio accidental de
+  `JWT_SECRET` a una clave asimétrica (RSA/EC), donde un atacante podría
+  forzar `alg: HS256` usando la clave pública como secreto HMAC.
+- **`jwt.sign` con `algorithm: 'HS256'` explícito** en `login.js` y
+  `passkey-login-finish.js`. Hoy coincide con el default de la librería,
+  pero fijarlo blinda contra cambios futuros del default. Resuelve M-01
+  del informe de auditoría (`SECURITY_AUDIT.md`).
+
 ## [0.1.6] — 2026-05-28
 
 ### Cambiado
@@ -137,6 +150,7 @@ y versionado [SemVer](https://semver.org/lang/es/).
 - Backend: 3 Netlify Functions (`login`, `data-get`, `data-save`).
 - Frontend refactorizado de un único `index.html` a módulos ES.
 
+[0.1.7]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.4...v0.1.5
 [0.1.4]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.3...v0.1.4

@@ -129,7 +129,7 @@ exports.handler = async (event) => {
               VALUES (${ip}, true, 'passkey', ${ua.substring(0,255)})`;
   } catch {}
 
-  const token = jwt.sign({ sub: 'main' }, JWT_SECRET, { expiresIn: TOKEN_EXPIRES_IN });
+  const token = jwt.sign({ sub: 'main' }, JWT_SECRET, { algorithm: 'HS256', expiresIn: TOKEN_EXPIRES_IN });
 
   return {
     statusCode: 200,

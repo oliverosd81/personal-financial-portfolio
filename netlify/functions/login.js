@@ -88,7 +88,7 @@ exports.handler = async (event) => {
     return { statusCode: 401, headers, body: JSON.stringify({ error: 'Contraseña incorrecta' }) };
   }
 
-  const token = jwt.sign({ sub: 'main' }, JWT_SECRET, { expiresIn: TOKEN_EXPIRES_IN });
+  const token = jwt.sign({ sub: 'main' }, JWT_SECRET, { algorithm: 'HS256', expiresIn: TOKEN_EXPIRES_IN });
 
   // Recuperar estado de cifrado actual
   let cryptoState = null;
