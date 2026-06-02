@@ -6,19 +6,33 @@ y versionado [SemVer](https://semver.org/lang/es/).
 ## [0.1.9] — 2026-06-02
 
 ### Corregido
-- **Algunos botones dejaban de responder tras un rato de uso** (regresión
-  latente desde v0.1.4). Dos causas:
+- **Los botones de pestañas (Dashboard/Operar/Precios…) y el filtro dejaban de
+  responder tras abrir y cerrar el gráfico de evolución ampliado** (se podía
+  seguir haciendo scroll pero no clicar). Causa: el SVG del modal contiene un
+  `<rect class="chart-touch-zone" pointer-events="all">` para detectar el
+  arrastre del tooltip; al ser un hijo que reactiva `pointer-events`, seguía
+  siendo *clicable* aunque el modal cerrado tuviera `pointer-events: none`. Como
+  el modal ocupa toda la pantalla (`inset: 0`) con `opacity: 0`, ese rectángulo
+  invisible capturaba los clics de la pantalla principal. Ahora el SVG se vacía
+  al cerrar el modal (+ regla CSS de seguridad que anula `pointer-events` en sus
+  descendientes mientras está cerrado).
+- **Algunos botones podían dejar de responder tras un rato de uso.** Dos causas
+  adicionales que también se endurecen:
   1. `initApp()` se re-ejecuta al volver a iniciar sesión sin recargar la página
      (p.ej. cuando el token JWT caduca a la hora y un guardado/refresh recibe
      401). Volvía a registrar todos los listeners, `visibilitychange` y un
      `setInterval`. Los *toggles* acababan con handlers duplicados: el botón de
      menú se abría y se cerraba en el mismo tap. Ahora los listeners sobre
      elementos estáticos se enlazan **una sola vez**.
-  2. El indicador de sincronización (fijo arriba-derecha, sobre el botón de
-     menú) no tenía `pointer-events: none` y su estado de **error** no se
-     auto-ocultaba: un fallo de guardado dejaba el chip tapando el botón e
-     interceptando los toques. Ahora no captura toques y los estados terminales
-     (`ok`/`error`) se auto-ocultan.
+  2. El indicador de sincronización (fijo arriba-derecha, **solapado con el
+     botón de menú**) no tenía `pointer-events: none` y su estado de **error**
+     no se auto-ocultaba. Como en cada guardado aparece el chip "Guardando…",
+     en conexiones lentas quedaba visible sobre el botón interceptando los
+     toques tras unos minutos de uso. Ahora no captura toques y los estados
+     terminales (`ok`/`error`) se auto-ocultan.
+- **Endurecimiento defensivo:** el menú lateral cerrado lleva
+  `pointer-events: none` para no interceptar toques durante la transición de
+  cierre. Elimina toda una clase de fallos por overlays invisibles.
 
 ## [0.1.8] — 2026-06-02
 

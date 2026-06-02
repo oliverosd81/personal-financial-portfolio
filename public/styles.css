@@ -1422,9 +1422,13 @@ nav.bottom button svg {
   flex-direction: column;
   padding-top: var(--safe-top);
   padding-bottom: var(--safe-bottom);
+  /* Cerrado: fuera de pantalla Y sin capturar toques (defensa por si durante la
+     transición de cierre el panel aún cubre parte de la derecha). */
+  pointer-events: none;
 }
 
 .side-menu.open {
+  pointer-events: auto;
   transform: translateX(0);
   box-shadow: -20px 0 60px rgba(0, 0, 0, 0.5);
 }
@@ -1716,6 +1720,16 @@ html.theme-light .chart-card-tappable:hover .chart-expand-hint {
 .chart-modal.open {
   opacity: 1;
   pointer-events: auto;
+}
+
+/* Red de seguridad: con el modal cerrado, ningún hijo del SVG debe capturar
+   punteros. El <rect class="chart-touch-zone"> usa pointer-events="all", que
+   por sí solo overridea el pointer-events:none del modal y, al estar éste a
+   pantalla completa con opacity:0, bloquearía los clics de la pantalla
+   principal (tabs, filtro). Forzamos none también en los descendientes. */
+.chart-modal:not(.open) #chartModalSvg,
+.chart-modal:not(.open) #chartModalSvg * {
+  pointer-events: none !important;
 }
 
 .chart-modal-header {

@@ -646,6 +646,14 @@ function closeChartModal() {
   modal.setAttribute('aria-hidden', 'true');
   document.body.style.overflow = '';
   onPointerLeave();
+  // Vaciar el SVG al cerrar. Contiene un <rect class="chart-touch-zone"
+  // pointer-events="all"> que, al ser un hijo que reactiva pointer-events,
+  // sigue siendo "clicable" aunque el modal tenga pointer-events:none. Como el
+  // modal ocupa toda la pantalla (inset:0) con opacity:0, ese rect invisible
+  // capturaba los clics de los tabs y el filtro que quedan debajo. Sin
+  // contenido, no intercepta nada. render() lo regenera al reabrir.
+  const svg = document.getElementById('chartModalSvg');
+  if (svg) svg.innerHTML = '';
 }
 
 export function setupChartModal() {
