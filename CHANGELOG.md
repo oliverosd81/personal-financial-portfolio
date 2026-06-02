@@ -3,6 +3,19 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.1.10] — 2026-06-02
+
+### Cambiado
+- **La pestaña "Precios" se movió al menú lateral** como **"Editar precios"**
+  (ajuste manual de precios), liberando espacio en la barra de pestañas, que
+  queda con Dashboard · Operar · Comisiones · Historial.
+- **Menú lateral reordenado**: 1) Actualizar precios · 2) Editar precios ·
+  3) Activos · 4) Passkey · 5) Modo oscuro · 6) Cerrar sesión.
+- La navegación entre vistas se centraliza en un helper `showView()`; las vistas
+  accesibles sólo desde el menú (como "Editar precios") no resaltan ningún tab.
+- El título interno de la vista pasa de "actualizar precios" a "editar precios"
+  para no confundirse con la acción "Actualizar precios" del menú.
+
 ## [0.1.9] — 2026-06-02
 
 ### Corregido
@@ -223,6 +236,7 @@ y versionado [SemVer](https://semver.org/lang/es/).
 - Backend: 3 Netlify Functions (`login`, `data-get`, `data-save`).
 - Frontend refactorizado de un único `index.html` a módulos ES.
 
+[0.1.10]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.9...v0.1.10
 [0.1.9]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.6...v0.1.7

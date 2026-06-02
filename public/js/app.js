@@ -67,6 +67,7 @@ function initApp() {
     setupFilterListeners(renderDashboard);
     setupMenu();
     setupMenuRefresh();
+    setupMenuPrices();
     setupMenuPasskey();
     setupMenuLogout();
     setupChartModal();
@@ -102,6 +103,16 @@ function setupMenuRefresh() {
         if (hint) hint.textContent = 'Forzar actualización ahora';
       }, 2200);
     }
+  });
+}
+
+function setupMenuPrices() {
+  const btn = document.getElementById('menuPricesBtn');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    closeSideMenu();
+    renderPriceUpdater();      // refrescar valores antes de mostrar
+    showView('view-prices');
   });
 }
 
@@ -318,15 +329,22 @@ async function prepareLoginScreen() {
 }
 
 // ============ NAVIGATION (tabs) ============
+// Activa una vista por id (p.ej. 'view-prices'). Sincroniza el estado activo del
+// tab correspondiente si existe; las vistas accesibles sólo desde el menú (como
+// "Editar precios", que ya no es un tab) dejan la barra de tabs sin resaltado.
+function showView(viewId) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  const view = document.getElementById(viewId);
+  if (view) view.classList.add('active');
+  const tab = document.querySelector(`.tab[data-view="${viewId.replace('view-', '')}"]`);
+  if (tab) tab.classList.add('active');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 function setupTabNav() {
   document.querySelectorAll('.tab').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-      btn.classList.add('active');
-      document.getElementById('view-' + btn.dataset.view).classList.add('active');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
+    btn.addEventListener('click', () => showView('view-' + btn.dataset.view));
   });
 }
 
