@@ -507,6 +507,33 @@ header h1 em {
   margin-bottom: 8px;
 }
 
+.filter-selects {
+  display: flex;
+  gap: 8px;
+}
+
+.filter-select {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: var(--text);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+}
+
+.filter-select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.filter-select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .filter-chips {
   display: flex;
   flex-wrap: wrap;

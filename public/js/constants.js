@@ -3,6 +3,7 @@ export const TOKEN_KEY = 'portfolio_token';
 
 export const STORAGE_HINT = 'portfolio_hint_dismissed_v1';
 export const STORAGE_FILTERS = 'portfolio_filters_v1';
+export const STORAGE_HISTORY_FILTERS = 'portfolio_history_filters_v1';
 export const STORAGE_MIGRATED = 'portfolio_migrated_v1';
 
 export const STORAGE_LEGACY = {

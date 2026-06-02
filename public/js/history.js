@@ -1,6 +1,6 @@
-// Vista de Historial: lista de movimientos + acción de borrado.
+// Vista de Historial: lista de movimientos + filtros/orden + acción de borrado.
 
-import { ASSETS } from './constants.js';
+import { ASSETS, STORAGE_HISTORY_FILTERS } from './constants.js';
 import { txs, setTxs } from './state.js';
 import { buildFifoState } from './fifo.js';
 import { txToEur } from './fx.js';
@@ -9,11 +9,66 @@ import { scheduleSave } from './sync.js';
 import { renderDashboard } from './dashboard.js';
 import { renderFees } from './fees.js';
 
+// ===== Estado de filtros del historial (persistido en localStorage) =====
+const DEFAULT_HISTORY_FILTERS = { order: 'desc', type: 'all', asset: 'all', year: 'all', month: 'all', day: 'all' };
+
+let histFilters = (() => {
+  try {
+    return { ...DEFAULT_HISTORY_FILTERS, ...(JSON.parse(localStorage.getItem(STORAGE_HISTORY_FILTERS)) || {}) };
+  } catch {
+    return { ...DEFAULT_HISTORY_FILTERS };
+  }
+})();
+
+function persistHistFilters() {
+  try { localStorage.setItem(STORAGE_HISTORY_FILTERS, JSON.stringify(histFilters)); } catch { /* ignore */ }
+}
+
+// Cuenta de filtros activos (el orden no cuenta, como en el panel del Dashboard).
+function activeHistFilterCount() {
+  let n = 0;
+  if (histFilters.type !== 'all') n++;
+  if (histFilters.asset !== 'all') n++;
+  // Periodo en cascada: cuenta cada nivel sólo si su nivel padre está activo.
+  if (histFilters.year !== 'all') n++;
+  if (histFilters.year !== 'all' && histFilters.month !== 'all') n++;
+  if (histFilters.year !== 'all' && histFilters.month !== 'all' && histFilters.day !== 'all') n++;
+  return n;
+}
+
+// Aplica filtros + orden. No toca el cálculo FIFO (que usa el histórico completo).
+function applyHistoryFilters(list) {
+  // Periodo en cascada: el mes sólo aplica con un año elegido, y el día sólo
+  // con un mes elegido. Así "junio" significa siempre "junio de <año>".
+  const byYear = histFilters.year !== 'all';
+  const byMonth = byYear && histFilters.month !== 'all';
+  const byDay = byMonth && histFilters.day !== 'all';
+
+  let out = list.filter(tx => {
+    if (histFilters.type !== 'all' && tx.type !== histFilters.type) return false;
+    if (histFilters.asset !== 'all' && tx.asset !== histFilters.asset) return false;
+    const d = tx.date || '';
+    if (byYear && d.slice(0, 4) !== histFilters.year) return false;
+    if (byMonth && d.slice(5, 7) !== histFilters.month) return false;
+    if (byDay && d.slice(8, 10) !== histFilters.day) return false;
+    return true;
+  });
+  const dir = histFilters.order === 'asc' ? 1 : -1;
+  out.sort((a, b) => {
+    const d = a.date.localeCompare(b.date);
+    return (d !== 0 ? d : (a.id - b.id)) * dir;
+  });
+  return out;
+}
+
 export function renderHistory() {
   const list = document.getElementById('txList');
-  document.getElementById('txCount').textContent = `${txs.length} registro${txs.length === 1 ? '' : 's'}`;
+  const countEl = document.getElementById('txCount');
+  populateHistoryFilterControls();
+  updateHistoryFilterButtonState();
 
   if (txs.length === 0) {
+    if (countEl) countEl.textContent = '0 registros';
     list.innerHTML = `
       <div class="empty">
         <div class="display">Sin movimientos</div>
@@ -22,7 +77,7 @@ export function renderHistory() {
     return;
   }
 
-  // Pre-computar P&L de cada retiro vía FIFO por activo
+  // Pre-computar P&L de cada retiro vía FIFO por activo (sobre el histórico completo)
   const sellPnlMap = {};
   Object.keys(ASSETS).forEach(k => {
     const state = buildFifoState(k);
@@ -31,7 +86,24 @@ export function renderHistory() {
     });
   });
 
-  const sorted = [...txs].sort((a, b) => b.date.localeCompare(a.date));
+  const sorted = applyHistoryFilters(txs);
+
+  if (countEl) {
+    countEl.textContent = sorted.length === txs.length
+      ? `${txs.length} registro${txs.length === 1 ? '' : 's'}`
+      : `${sorted.length} de ${txs.length}`;
+  }
+
+  if (sorted.length === 0) {
+    list.innerHTML = `
+      <div class="empty-filter">
+        Ningún movimiento coincide con los filtros aplicados.<br>
+        <button class="filter-reset" id="histEmptyReset" style="margin-top:10px;display:inline-block;width:auto;padding:6px 14px">Restablecer filtros</button>
+      </div>`;
+    document.getElementById('histEmptyReset')?.addEventListener('click', () => resetHistoryFilters());
+    return;
+  }
+
   list.innerHTML = sorted.map(tx => {
     const meta = ASSETS[tx.asset];
     const { eur, feeEur } = txToEur(tx);
@@ -83,6 +155,143 @@ export function renderHistory() {
   list.querySelectorAll('.tx-delete').forEach(btn => {
     btn.addEventListener('click', () => deleteTx(Number(btn.dataset.txId)));
   });
+}
+
+// ===== Controles del panel de filtros =====
+
+// Rellena los controles que dependen de los datos: chips de activo, años y días
+// presentes en el histórico. Conserva la selección actual si sigue disponible.
+function populateHistoryFilterControls() {
+  // Chips de activo (Todos + un chip por activo existente)
+  const assetWrap = document.getElementById('histAssetChips');
+  if (assetWrap) {
+    const chips = [`<button class="chip" data-asset="all">Todos</button>`]
+      .concat(Object.entries(ASSETS).map(([k, a]) =>
+        `<button class="chip" data-asset="${k}">${escapeAttr(a.short || k)}</button>`));
+    assetWrap.innerHTML = chips.join('');
+  }
+
+  // Select de años (Todos + años presentes, descendente)
+  const yearSel = document.getElementById('histYear');
+  if (yearSel) {
+    const years = [...new Set(txs.map(t => (t.date || '').slice(0, 4)).filter(Boolean))].sort((a, b) => b.localeCompare(a));
+    yearSel.innerHTML = `<option value="all">Año</option>` + years.map(y => `<option value="${y}">${y}</option>`).join('');
+  }
+
+  // Select de días (Todos + 01..31)
+  const daySel = document.getElementById('histDay');
+  if (daySel && daySel.options.length <= 1) {
+    let opts = `<option value="all">Día</option>`;
+    for (let d = 1; d <= 31; d++) {
+      const v = String(d).padStart(2, '0');
+      opts += `<option value="${v}">${v}</option>`;
+    }
+    daySel.innerHTML = opts;
+  }
+
+  // Si el año/activo seleccionado ya no existe, volver a "all"
+  if (histFilters.year !== 'all' && yearSel && !Array.from(yearSel.options).some(o => o.value === histFilters.year)) {
+    histFilters.year = 'all';
+  }
+  if (histFilters.asset !== 'all' && !ASSETS[histFilters.asset]) {
+    histFilters.asset = 'all';
+  }
+  // Coherencia del periodo en cascada (p.ej. estado persistido con mes sin año).
+  if (histFilters.year === 'all') { histFilters.month = 'all'; histFilters.day = 'all'; }
+  else if (histFilters.month === 'all') { histFilters.day = 'all'; }
+
+  syncHistFilterUI();
+}
+
+function syncHistFilterUI() {
+  const setChips = (id, key) => {
+    document.querySelectorAll(`#${id} .chip`).forEach(c => {
+      c.classList.toggle('active', c.dataset[key] === histFilters[key]);
+    });
+  };
+  setChips('histOrderChips', 'order');
+  setChips('histTypeChips', 'type');
+  setChips('histAssetChips', 'asset');
+
+  const setSel = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+  setSel('histYear', histFilters.year);
+  setSel('histMonth', histFilters.month);
+  setSel('histDay', histFilters.day);
+
+  // Cascada: el mes requiere año; el día requiere mes.
+  const monthSel = document.getElementById('histMonth');
+  const daySel = document.getElementById('histDay');
+  if (monthSel) monthSel.disabled = histFilters.year === 'all';
+  if (daySel) daySel.disabled = histFilters.year === 'all' || histFilters.month === 'all';
+}
+
+function updateHistoryFilterButtonState() {
+  const btn = document.getElementById('historyFilterBtn');
+  const status = document.getElementById('historyFilterStatus');
+  if (!btn || !status) return;
+  const n = activeHistFilterCount();
+  if (n > 0) { btn.classList.add('has-filters'); status.textContent = n; }
+  else { btn.classList.remove('has-filters'); status.textContent = ''; }
+}
+
+function toggleHistoryFilterPanel() {
+  const panel = document.getElementById('historyFilterPanel');
+  if (!panel) return;
+  panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+  if (panel.style.display === 'block') syncHistFilterUI();
+}
+
+function resetHistoryFilters() {
+  histFilters = { ...DEFAULT_HISTORY_FILTERS };
+  persistHistFilters();
+  renderHistory();
+}
+
+// Enlaza los listeners del panel una sola vez. Usa delegación en los contenedores
+// de chips (el de activos se regenera en cada render) leyendo el data-* del chip.
+export function setupHistoryFilters() {
+  document.getElementById('historyFilterBtn')?.addEventListener('click', toggleHistoryFilterPanel);
+  document.getElementById('histFilterReset')?.addEventListener('click', resetHistoryFilters);
+
+  const wireChips = (id, key) => {
+    const c = document.getElementById(id);
+    if (!c) return;
+    c.addEventListener('click', (e) => {
+      const chip = e.target.closest('.chip');
+      if (!chip || !c.contains(chip)) return;
+      histFilters[key] = chip.dataset[key];
+      persistHistFilters();
+      renderHistory();
+    });
+  };
+  wireChips('histOrderChips', 'order');
+  wireChips('histTypeChips', 'type');
+  wireChips('histAssetChips', 'asset');
+
+  // Periodo en cascada: al cambiar año/mes a "Todos" se limpian los niveles hijos.
+  document.getElementById('histYear')?.addEventListener('change', (e) => {
+    histFilters.year = e.target.value;
+    if (histFilters.year === 'all') { histFilters.month = 'all'; histFilters.day = 'all'; }
+    persistHistFilters();
+    renderHistory();
+  });
+  document.getElementById('histMonth')?.addEventListener('change', (e) => {
+    histFilters.month = e.target.value;
+    if (histFilters.month === 'all') histFilters.day = 'all';
+    persistHistFilters();
+    renderHistory();
+  });
+  document.getElementById('histDay')?.addEventListener('change', (e) => {
+    histFilters.day = e.target.value;
+    persistHistFilters();
+    renderHistory();
+  });
+}
+
+function escapeAttr(s) {
+  return String(s).replace(/[&<>"']/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
 }
 
 // ===== Eliminación con confirmación por escritura (estilo GitHub) =====

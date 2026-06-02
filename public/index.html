@@ -17,8 +17,8 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,600;9..144,800&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=0.1.11">
-  <script type="module" src="./js/app.js?v=0.1.11"></script>
+  <link rel="stylesheet" href="./styles.css?v=0.1.12">
+  <script type="module" src="./js/app.js?v=0.1.12"></script>
 </head>
 
 <body>
@@ -47,7 +47,7 @@
         </button>
       </form>
       <div class="login-footer mono">cifrado E2E · sólo accesible para ti</div>
-      <div class="login-version mono" id="loginVersion">v0.1.11</div>
+      <div class="login-version mono" id="loginVersion">v0.1.12</div>
     </div>
   </div>
 
@@ -158,7 +158,7 @@
           </span>
         </button>
       </div>
-      <div class="side-menu-footer mono" id="appVersion">v0.1.11</div>
+      <div class="side-menu-footer mono" id="appVersion">v0.1.12</div>
     </aside>
 
     <div class="total-card">
@@ -371,8 +371,70 @@
     <div class="view" id="view-history">
       <div class="section-label">
         <span>Movimientos</span>
-        <span class="count mono" id="txCount">0 registros</span>
+        <div class="section-actions">
+          <span class="count mono" id="txCount">0 registros</span>
+          <button class="refresh-btn" id="historyFilterBtn" type="button" title="Filtrar y ordenar"
+            aria-label="Filtrar y ordenar">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 6h18" />
+              <path d="M7 12h10" />
+              <path d="M11 18h2" />
+            </svg>
+            <span id="historyFilterStatus" class="filter-status"></span>
+          </button>
+        </div>
       </div>
+
+      <div id="historyFilterPanel" class="filter-panel" style="display:none">
+        <div class="filter-section">
+          <div class="filter-section-label">Ordenar por fecha</div>
+          <div class="filter-chips" id="histOrderChips">
+            <button class="chip active" data-order="desc">Más reciente</button>
+            <button class="chip" data-order="asc">Más antiguo</button>
+          </div>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-section-label">Tipo</div>
+          <div class="filter-chips" id="histTypeChips">
+            <button class="chip active" data-type="all">Todos</button>
+            <button class="chip" data-type="buy">Aportaciones</button>
+            <button class="chip" data-type="sell">Retiros</button>
+          </div>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-section-label">Activo</div>
+          <div class="filter-chips" id="histAssetChips"><!-- generado dinámicamente --></div>
+        </div>
+
+        <div class="filter-section">
+          <div class="filter-section-label">Periodo</div>
+          <div class="filter-selects">
+            <select id="histYear" class="filter-select" aria-label="Año"></select>
+            <select id="histMonth" class="filter-select" aria-label="Mes">
+              <option value="all">Mes</option>
+              <option value="01">Enero</option>
+              <option value="02">Febrero</option>
+              <option value="03">Marzo</option>
+              <option value="04">Abril</option>
+              <option value="05">Mayo</option>
+              <option value="06">Junio</option>
+              <option value="07">Julio</option>
+              <option value="08">Agosto</option>
+              <option value="09">Septiembre</option>
+              <option value="10">Octubre</option>
+              <option value="11">Noviembre</option>
+              <option value="12">Diciembre</option>
+            </select>
+            <select id="histDay" class="filter-select" aria-label="Día"></select>
+          </div>
+        </div>
+
+        <button class="filter-reset" id="histFilterReset" type="button">Restablecer</button>
+      </div>
+
       <div id="txList"></div>
     </div>
 

@@ -3,6 +3,23 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.1.12] — 2026-06-02
+
+### Añadido
+- **Filtros y orden en el Historial de movimientos** (mismo estilo de panel que
+  el de Activos del Dashboard, con botón de filtro y badge de filtros activos):
+  - **Orden por fecha**: más reciente / más antiguo (descendente / ascendente).
+  - **Tipo**: todos / aportaciones / retiros.
+  - **Activo**: todos o uno concreto (chips generados desde los activos
+    existentes).
+  - **Periodo**: selects en cascada **Año → Mes → Día**. El mes sólo se habilita
+    tras elegir un año, y el día tras elegir un mes (así "junio" siempre es
+    "junio de ese año"); al volver a "Año = Todos" se limpian mes y día.
+  - El contador muestra "N de TOTAL" cuando hay filtros activos, y se ofrece
+    "Restablecer filtros" si ningún movimiento coincide. El cálculo FIFO/P&L
+    sigue usando el histórico completo (los filtros sólo afectan a la vista).
+  - La selección se persiste en `localStorage`.
+
 ## [0.1.11] — 2026-06-02
 
 ### Cambiado
@@ -253,6 +270,7 @@ y versionado [SemVer](https://semver.org/lang/es/).
 - Backend: 3 Netlify Functions (`login`, `data-get`, `data-save`).
 - Frontend refactorizado de un único `index.html` a módulos ES.
 
+[0.1.12]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.11...v0.1.12
 [0.1.11]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.10...v0.1.11
 [0.1.10]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.9...v0.1.10
 [0.1.9]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.8...v0.1.9
