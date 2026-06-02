@@ -2,7 +2,7 @@
 // El servidor sólo ve ciphertext; el descifrado ocurre en el cliente con el DEK
 // cargado en memoria tras login (password o passkey).
 
-import { SAVE_DEBOUNCE_MS, STORAGE_LEGACY, STORAGE_MIGRATED } from './constants.js';
+import { SAVE_DEBOUNCE_MS, STORAGE_LEGACY, STORAGE_MIGRATED, ASSETS } from './constants.js';
 import { txs, prices, priceMeta, fxCache, dek, setDek } from './state.js';
 import { apiCall } from './api.js';
 import {
@@ -14,13 +14,23 @@ let pendingSave = null;
 let saveDebounceTimer = null;
 let lastSavedAt = null;
 
+let syncSeq = 0;
+
 export function showSync(text, state = '') {
   const el = document.getElementById('syncIndicator');
   document.getElementById('syncText').textContent = text;
   el.className = 'sync-indicator ' + state;
   el.style.display = 'block';
-  if (state === 'ok') {
-    setTimeout(() => { el.style.display = 'none'; }, 1500);
+  // Auto-ocultar los estados terminales. Antes 'error' se quedaba fijo para
+  // siempre; aunque ahora el chip no captura toques (pointer-events:none), lo
+  // ocultamos para no dejar un aviso obsoleto en pantalla. El contador evita
+  // que un timeout viejo oculte un mensaje más reciente.
+  const seq = ++syncSeq;
+  const hideAfter = state === 'ok' ? 1500 : state === 'error' ? 4000 : 0;
+  if (hideAfter) {
+    setTimeout(() => {
+      if (seq === syncSeq) el.style.display = 'none';
+    }, hideAfter);
   }
 }
 
@@ -46,7 +56,7 @@ async function doSave() {
   showSync('Guardando...', '');
   pendingSave = (async () => {
     try {
-      const blob = await encryptJson({ txs, prices, priceMeta, fxCache }, dek);
+      const blob = await encryptJson({ txs, prices, priceMeta, fxCache, assets: ASSETS }, dek);
       const res = await apiCall('/data-save', {
         method: 'POST',
         body: JSON.stringify({ encIv: blob.iv, encCiphertext: blob.ct }),

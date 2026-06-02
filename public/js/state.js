@@ -3,6 +3,7 @@
 // (p.ej. setTxs), los importadores ven el nuevo valor automáticamente.
 
 import { exportDekToBytes, importDekFromBytes, b64encode, b64decode } from './crypto.js';
+import { setAssets } from './constants.js';
 
 export let authToken = null;
 export let dek = null;          // CryptoKey AES-GCM 256 (en memoria)
@@ -26,6 +27,9 @@ export function hydrateFromServer(data) {
   prices = data?.prices || {};
   priceMeta = data?.priceMeta || {};
   fxCache = data?.fxCache || {};
+  // Lista de activos personalizada (si existe). setAssets siembra los defaults
+  // automáticamente cuando llega vacía o ausente (cuentas previas a esta versión).
+  setAssets(data?.assets);
 }
 
 // ===== DEK =====

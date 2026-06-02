@@ -3,6 +3,79 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.1.9] — 2026-06-02
+
+### Corregido
+- **Los botones de pestañas (Dashboard/Operar/Precios…) y el filtro dejaban de
+  responder tras abrir y cerrar el gráfico de evolución ampliado** (se podía
+  seguir haciendo scroll pero no clicar). Causa: el SVG del modal contiene un
+  `<rect class="chart-touch-zone" pointer-events="all">` para detectar el
+  arrastre del tooltip; al ser un hijo que reactiva `pointer-events`, seguía
+  siendo *clicable* aunque el modal cerrado tuviera `pointer-events: none`. Como
+  el modal ocupa toda la pantalla (`inset: 0`) con `opacity: 0`, ese rectángulo
+  invisible capturaba los clics de la pantalla principal. Ahora el SVG se vacía
+  al cerrar el modal (+ regla CSS de seguridad que anula `pointer-events` en sus
+  descendientes mientras está cerrado).
+- **Algunos botones podían dejar de responder tras un rato de uso.** Dos causas
+  adicionales que también se endurecen:
+  1. `initApp()` se re-ejecuta al volver a iniciar sesión sin recargar la página
+     (p.ej. cuando el token JWT caduca a la hora y un guardado/refresh recibe
+     401). Volvía a registrar todos los listeners, `visibilitychange` y un
+     `setInterval`. Los *toggles* acababan con handlers duplicados: el botón de
+     menú se abría y se cerraba en el mismo tap. Ahora los listeners sobre
+     elementos estáticos se enlazan **una sola vez**.
+  2. El indicador de sincronización (fijo arriba-derecha, **solapado con el
+     botón de menú**) no tenía `pointer-events: none` y su estado de **error**
+     no se auto-ocultaba. Como en cada guardado aparece el chip "Guardando…",
+     en conexiones lentas quedaba visible sobre el botón interceptando los
+     toques tras unos minutos de uso. Ahora no captura toques y los estados
+     terminales (`ok`/`error`) se auto-ocultan.
+- **Endurecimiento defensivo:** el menú lateral cerrado lleva
+  `pointer-events: none` para no interceptar toques durante la transición de
+  cierre. Elimina toda una clase de fallos por overlays invisibles.
+
+## [0.1.8] — 2026-06-02
+
+### Añadido
+- **Gestión de activos (tickers/símbolos)** desde el menú lateral → **"Activos"**.
+  - Alta de nuevos activos indicando símbolo, nombre, plataforma y fuente de
+    precio (**CoinGecko**, **Yahoo Finance** o **manual**). A los tickers nuevos
+    se les asigna automáticamente un color de la paleta para gráficos e iconos.
+  - Baja de activos existentes. **No se permite eliminar** un activo con
+    movimientos registrados (protege la integridad del histórico y los cálculos
+    FIFO); primero hay que borrar esos movimientos desde el Historial.
+- **Reverificación de contraseña para operaciones sensibles.** Antes de
+  **persistir** un alta o una baja de activo se pide la contraseña de la app en
+  un cuadro de diálogo y se valida server-side en el nuevo endpoint
+  `POST /api/verify-password` (bcrypt contra `APP_PASSWORD_HASH`, autenticado con
+  JWT y con el mismo rate-limit que el login: 5 fallos / 10 min por IP).
+- La lista de activos se persiste **cifrada E2E** como un campo `assets` más
+  dentro del blob (`enc_ciphertext`). El servidor sigue sin ver datos en claro y
+  **no hubo cambios de esquema** en la base de datos.
+
+### Cambiado
+- El `<select>` de activos del formulario "Operar", el editor de precios, el
+  dashboard, el historial, las comisiones y el gráfico ampliado ahora se
+  construyen dinámicamente desde el mapa `ASSETS` en memoria, ya no desde una
+  lista fija en el HTML.
+- `constants.js` separa `DEFAULT_ASSETS` (activos de fábrica) del mapa mutable
+  `ASSETS`; `setAssets()` lo reescribe in-place al hidratar y siembra los
+  defaults si el guardado llega vacío (compatibilidad con cuentas previas).
+- `login_attempts.method` admite el valor `reauth` para auditar las
+  reverificaciones de contraseña.
+
+### Corregido
+- El **gráfico ampliado** ("evolución detallada") no incluía los tickers
+  añadidos durante la sesión hasta cerrar y volver a iniciar: los chips de
+  activos sólo se generaban una vez en el setup. Ahora se reconstruyen en cada
+  apertura del modal (los nuevos entran visibles por defecto y los eliminados se
+  purgan del estado).
+
+### Seguridad
+- `verify-password` responde **403** (no 401) ante contraseña incorrecta, para
+  que un fallo de reverificación **no** cierre la sesión activa; el 401 queda
+  reservado a JWT ausente/expirado.
+
 ## [0.1.7] — 2026-05-29
 
 ### Seguridad
@@ -150,6 +223,8 @@ y versionado [SemVer](https://semver.org/lang/es/).
 - Backend: 3 Netlify Functions (`login`, `data-get`, `data-save`).
 - Frontend refactorizado de un único `index.html` a módulos ES.
 
+[0.1.9]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.8...v0.1.9
+[0.1.8]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.4...v0.1.5

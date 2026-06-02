@@ -13,6 +13,10 @@ const state = {
   visibleAssets: new Set(Object.keys(ASSETS)),
 };
 
+// Activos ya "conocidos" por el modal. Sirve para auto-mostrar los tickers
+// nuevos (añadidos tras cargar) sin resetear los que el usuario haya ocultado.
+const knownAssets = new Set(Object.keys(ASSETS));
+
 let resizeRaf = null;
 let currentTooltipFn = null;     // (idx) => HTML
 let currentMonths = [];          // referencia para el cursor
@@ -591,6 +595,14 @@ function updateSummary(months, byMonth) {
 function renderAssetChips() {
   const container = document.getElementById('chartAssetChips');
   if (!container) return;
+  // Tickers nuevos desde la última apertura → visibles por defecto.
+  Object.keys(ASSETS).forEach(k => {
+    if (!knownAssets.has(k)) { knownAssets.add(k); state.visibleAssets.add(k); }
+  });
+  // Purgar activos eliminados para no arrastrar claves muertas.
+  [...knownAssets].forEach(k => {
+    if (!ASSETS[k]) { knownAssets.delete(k); state.visibleAssets.delete(k); }
+  });
   container.innerHTML = Object.entries(ASSETS).map(([k, meta]) => `
     <button class="chip asset-chip ${state.visibleAssets.has(k) ? 'active' : ''}" data-asset="${k}">
       <span class="chip-dot" style="background:${meta.color}"></span>${meta.short}
@@ -617,6 +629,9 @@ function debouncedResize() {
 export function openChartModal() {
   const modal = document.getElementById('chartModal');
   if (!modal) return;
+  // Reconstruir los chips en cada apertura para reflejar altas/bajas de activos
+  // hechas durante la sesión (antes sólo se generaban una vez en setup).
+  renderAssetChips();
   modal.classList.add('open');
   modal.setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';
@@ -631,6 +646,14 @@ function closeChartModal() {
   modal.setAttribute('aria-hidden', 'true');
   document.body.style.overflow = '';
   onPointerLeave();
+  // Vaciar el SVG al cerrar. Contiene un <rect class="chart-touch-zone"
+  // pointer-events="all"> que, al ser un hijo que reactiva pointer-events,
+  // sigue siendo "clicable" aunque el modal tenga pointer-events:none. Como el
+  // modal ocupa toda la pantalla (inset:0) con opacity:0, ese rect invisible
+  // capturaba los clics de los tabs y el filtro que quedan debajo. Sin
+  // contenido, no intercepta nada. render() lo regenera al reabrir.
+  const svg = document.getElementById('chartModalSvg');
+  if (svg) svg.innerHTML = '';
 }
 
 export function setupChartModal() {

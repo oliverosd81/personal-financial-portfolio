@@ -75,7 +75,7 @@ export function renderDashboard() {
         <div class="asset">
           <div class="asset-head">
             <div class="asset-id">
-              <div class="asset-icon ${meta.icon}">${meta.short}</div>
+              <div class="asset-icon ${meta.icon}"${meta.icon ? '' : ` style="background:${meta.color};color:#fff"`}>${meta.short}</div>
               <div>
                 <div class="asset-name">${meta.name}</div>
                 <div class="asset-platform">${meta.platform}</div>

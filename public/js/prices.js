@@ -178,7 +178,7 @@ export function renderPriceUpdater() {
 
     return `
       <div class="price-update-row">
-        <div class="asset-icon ${v.icon}">${v.short}</div>
+        <div class="asset-icon ${v.icon}"${v.icon ? '' : ` style="background:${v.color};color:#fff"`}>${v.short}</div>
         <div class="name">
           ${v.name} ${sourceLabel}
           ${lastUpdate}

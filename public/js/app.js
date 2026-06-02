@@ -38,35 +38,48 @@ import {
   resetFilters,
   toggleFilterPanel,
 } from './filters.js';
+import { renderAssetOptions, setupAssetsModal } from './assets.js';
 import { dismissHint, maybeShowHint } from './install-hint.js';
 import { initTheme, setupMenu, closeSideMenu } from './theme.js';
 import { setupChartModal } from './chart-modal.js';
 
 // ============ INIT ============
+// initApp puede ejecutarse más de una vez por carga de página: p.ej. cuando el
+// token JWT caduca (~1h), un guardado/refresh recibe 401, se muestra el login y
+// el usuario vuelve a entrar SIN recargar. El render es idempotente, pero los
+// listeners sobre elementos estáticos NO deben re-enlazarse: hacerlo duplica
+// handlers y rompe los toggles (el botón de menú abriría y cerraría en el mismo
+// tap, pareciendo que "deja de funcionar"). Por eso se enlazan una sola vez.
+let listenersBound = false;
+
 function initApp() {
   setToday();
+  renderAssetOptions();
   renderPriceUpdater();
   renderDashboard();
   renderHistory();
   renderFees();
   updateFormUI();
 
-  setupFormListeners();
-  setupFilterListeners(renderDashboard);
-  setupMenu();
-  setupMenuRefresh();
-  setupMenuPasskey();
-  setupMenuLogout();
-  setupChartModal();
+  if (!listenersBound) {
+    listenersBound = true;
+    setupFormListeners();
+    setupFilterListeners(renderDashboard);
+    setupMenu();
+    setupMenuRefresh();
+    setupMenuPasskey();
+    setupMenuLogout();
+    setupChartModal();
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    setInterval(() => {
+      if (!isAutoRefreshing()) updateRefreshUI('refresh-text');
+    }, 60000);
+  }
 
   refreshAllPrices(true);
   startAutoRefresh();
-
-  document.addEventListener('visibilitychange', onVisibilityChange);
-
-  setInterval(() => {
-    if (!isAutoRefreshing()) updateRefreshUI('refresh-text');
-  }, 60000);
 }
 
 function setupMenuRefresh() {
@@ -336,6 +349,7 @@ function setupActionButtons() {
 initTheme();
 setupTabNav();
 setupActionButtons();
+setupAssetsModal();
 document.getElementById('loginForm').addEventListener('submit', handleLogin);
 const passkeyBtn = document.getElementById('passkeyLoginBtn');
 if (passkeyBtn) passkeyBtn.addEventListener('click', handlePasskeyLogin);

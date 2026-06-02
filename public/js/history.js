@@ -66,7 +66,7 @@ export function renderHistory() {
 
     return `
       <div class="tx ${isSell ? 'tx-sell' : ''}">
-        <div class="asset-icon ${meta.icon}" style="margin-right:12px">${meta.short}</div>
+        <div class="asset-icon ${meta.icon}" style="margin-right:12px${meta.icon ? '' : `;background:${meta.color};color:#fff`}">${meta.short}</div>
         <div class="tx-info" style="flex:1">
           <div class="tx-asset">${meta.name} · ${typeBadge}${isUsd ? ' <span style="color:var(--text-muted);font-weight:400;font-size:11px">USD</span>' : ''}</div>
           <div class="tx-date">${dStr.toUpperCase()} · ${detail}</div>
