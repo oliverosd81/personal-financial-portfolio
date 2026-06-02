@@ -17,8 +17,8 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,600;9..144,800&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=0.1.10">
-  <script type="module" src="./js/app.js?v=0.1.10"></script>
+  <link rel="stylesheet" href="./styles.css?v=0.1.11">
+  <script type="module" src="./js/app.js?v=0.1.11"></script>
 </head>
 
 <body>
@@ -47,7 +47,7 @@
         </button>
       </form>
       <div class="login-footer mono">cifrado E2E · sólo accesible para ti</div>
-      <div class="login-version mono" id="loginVersion">v0.1.10</div>
+      <div class="login-version mono" id="loginVersion">v0.1.11</div>
     </div>
   </div>
 
@@ -158,7 +158,7 @@
           </span>
         </button>
       </div>
-      <div class="side-menu-footer mono" id="appVersion">v0.1.10</div>
+      <div class="side-menu-footer mono" id="appVersion">v0.1.11</div>
     </aside>
 
     <div class="total-card">
@@ -434,6 +434,25 @@
       <div class="pw-modal-actions">
         <button type="button" class="btn btn-secondary" id="pwModalCancel">Cancelar</button>
         <button type="button" class="btn" id="pwModalConfirm">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DELETE TX CONFIRM MODAL (escribe la fecha para confirmar, estilo GitHub) -->
+  <div class="pw-modal" id="delTxModal" aria-hidden="true" role="dialog" aria-label="Confirmar eliminación de movimiento">
+    <div class="pw-modal-box">
+      <div class="pw-modal-title display">eliminar <em>movimiento</em></div>
+      <div class="pw-modal-message" id="delTxMessage"></div>
+      <div class="pw-modal-message">
+        Para confirmar, escribe la fecha del movimiento:
+        <span class="pw-modal-code" id="delTxPhrase"></span>
+      </div>
+      <input type="text" id="delTxInput" inputmode="numeric" autocomplete="off" autocapitalize="off"
+        autocorrect="off" spellcheck="false" placeholder="AAAA-MM-DD" />
+      <div class="login-error" id="delTxError"></div>
+      <div class="pw-modal-actions">
+        <button type="button" class="btn btn-secondary" id="delTxCancel">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="delTxConfirm" disabled>Eliminar</button>
       </div>
     </div>
   </div>

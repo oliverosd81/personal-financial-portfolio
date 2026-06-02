@@ -17,7 +17,7 @@ import {
 import { isPasskeySupported, loginWithPasskey, registerPasskey } from './passkeys.js';
 import { renderDashboard } from './dashboard.js';
 import { renderFees } from './fees.js';
-import { renderHistory } from './history.js';
+import { renderHistory, setupDeleteConfirm } from './history.js';
 import {
   refreshAllPrices,
   startAutoRefresh,
@@ -71,6 +71,7 @@ function initApp() {
     setupMenuPasskey();
     setupMenuLogout();
     setupChartModal();
+    setupDeleteConfirm();
 
     document.addEventListener('visibilitychange', onVisibilityChange);
 

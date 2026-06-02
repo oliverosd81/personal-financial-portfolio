@@ -1073,6 +1073,14 @@ header h1 em {
   transform: scale(0.98);
 }
 
+/* Estado desactivado (p.ej. "Eliminar" hasta escribir la frase correcta):
+   apariencia claramente inactiva e inmune al tap. Funciona en ambos temas. */
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+}
+
 .btn-ghost {
   background: transparent;
   color: var(--text-dim);
@@ -1656,6 +1664,13 @@ html.theme-light .btn {
   color: #ffffff;
 }
 
+/* El botón "Cancelar" de los modales es .btn-secondary (fondo transparente sobre
+   caja clara): su texto debe ser oscuro, no blanco. Se acota a .pw-modal-box
+   para NO afectar al botón de passkey del login, que vive sobre fondo oscuro. */
+html.theme-light .pw-modal-box .btn-secondary {
+  color: var(--text);
+}
+
 html.theme-light .switch input:checked + .switch-track .switch-thumb {
   background: #ffffff;
 }
@@ -2054,7 +2069,8 @@ html.theme-light .chart-card-tappable:hover .chart-expand-hint {
   margin-bottom: 16px;
 }
 
-.pw-modal-box input[type="password"] {
+.pw-modal-box input[type="password"],
+.pw-modal-box input[type="text"] {
   width: 100%;
   background: var(--bg);
   border: 1px solid var(--border);
@@ -2065,9 +2081,25 @@ html.theme-light .chart-card-tappable:hover .chart-expand-hint {
   letter-spacing: 0.05em;
 }
 
-.pw-modal-box input[type="password"]:focus {
+.pw-modal-box input[type="password"]:focus,
+.pw-modal-box input[type="text"]:focus {
   outline: none;
   border-color: var(--accent);
+}
+
+/* Frase exacta a escribir para confirmar (estilo "teclea el nombre del repo"). */
+.pw-modal-code {
+  display: inline-block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 14px;
+  color: var(--accent);
+  background: var(--bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  padding: 2px 8px;
+  margin: 2px 0;
+  user-select: all;
+  -webkit-user-select: all;
 }
 
 .pw-modal-actions {

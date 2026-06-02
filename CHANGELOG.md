@@ -3,6 +3,23 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.1.11] — 2026-06-02
+
+### Cambiado
+- **Eliminar un movimiento del Historial ahora exige confirmación por escritura**
+  (estilo "teclea el nombre del repo" de GitHub): se abre un modal que muestra
+  los datos del movimiento y pide escribir su **fecha exacta** (`AAAA-MM-DD`)
+  para habilitar el botón **Eliminar**. Sustituye al `confirm()` nativo, que
+  permitía borrados accidentales de un solo clic — algo sensible porque borrar
+  un movimiento recalcula el coste base FIFO y el P&L.
+
+### Corregido
+- En **modo claro**, el texto del botón **"Cancelar"** de los modales se veía
+  blanco sobre fondo claro (invisible): la regla que pone texto blanco en los
+  `.btn` rellenos también afectaba a `.btn-secondary`. Se restaura el texto
+  oscuro para los secundarios dentro de los modales, sin tocar el botón de
+  passkey del login (que va sobre fondo oscuro).
+
 ## [0.1.10] — 2026-06-02
 
 ### Cambiado
@@ -236,6 +253,7 @@ y versionado [SemVer](https://semver.org/lang/es/).
 - Backend: 3 Netlify Functions (`login`, `data-get`, `data-save`).
 - Frontend refactorizado de un único `index.html` a módulos ES.
 
+[0.1.11]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.10...v0.1.11
 [0.1.10]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.9...v0.1.10
 [0.1.9]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.7...v0.1.8

@@ -85,11 +85,90 @@ export function renderHistory() {
   });
 }
 
+// ===== Eliminación con confirmación por escritura (estilo GitHub) =====
+// Para borrar un movimiento hay que teclear su fecha exacta (AAAA-MM-DD). Evita
+// borrados accidentales, que además recalculan coste base FIFO y P&L.
+
+let pendingDeleteId = null;
+let requiredPhrase = '';
+
 export function deleteTx(id) {
-  if (!confirm('¿Eliminar este movimiento?')) return;
+  const tx = txs.find(t => t.id === id);
+  if (!tx) return;
+  pendingDeleteId = id;
+  requiredPhrase = tx.date;                 // ISO AAAA-MM-DD, lo que se teclea
+
+  const meta = ASSETS[tx.asset];
+  const { eur } = txToEur(tx);
+  const typeLabel = tx.type === 'sell' ? 'Retiro' : 'Aportación';
+  const shortName = meta ? meta.short : tx.asset;
+  const human = new Date(tx.date).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
+
+  const msg = document.getElementById('delTxMessage');
+  if (msg) msg.textContent = `${typeLabel} de ${shortName} · €${fmt(eur)} · ${human.toUpperCase()}`;
+  const phrase = document.getElementById('delTxPhrase');
+  if (phrase) phrase.textContent = requiredPhrase;
+
+  const input = document.getElementById('delTxInput');
+  const confirmBtn = document.getElementById('delTxConfirm');
+  const err = document.getElementById('delTxError');
+  if (err) err.textContent = '';
+  if (input) input.value = '';
+  if (confirmBtn) confirmBtn.disabled = true;
+
+  const modal = document.getElementById('delTxModal');
+  if (modal) {
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+  if (input) setTimeout(() => input.focus(), 60);
+}
+
+function closeDelTxModal() {
+  const modal = document.getElementById('delTxModal');
+  if (modal) {
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+  }
+  pendingDeleteId = null;
+  requiredPhrase = '';
+}
+
+function delInputMatches() {
+  const input = document.getElementById('delTxInput');
+  return !!requiredPhrase && input && input.value.trim() === requiredPhrase;
+}
+
+function confirmDeleteTx() {
+  if (!delInputMatches()) {
+    const err = document.getElementById('delTxError');
+    if (err) err.textContent = 'La fecha no coincide.';
+    return;
+  }
+  const id = pendingDeleteId;
+  closeDelTxModal();
   setTxs(txs.filter(t => t.id !== id));
   scheduleSave();
   renderHistory();
   renderDashboard();
   renderFees();
+}
+
+// Enlaza una sola vez los listeners del modal de confirmación.
+export function setupDeleteConfirm() {
+  const input = document.getElementById('delTxInput');
+  const confirmBtn = document.getElementById('delTxConfirm');
+  if (input) {
+    input.addEventListener('input', () => {
+      if (confirmBtn) confirmBtn.disabled = !delInputMatches();
+      const err = document.getElementById('delTxError');
+      if (err) err.textContent = '';
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); if (delInputMatches()) confirmDeleteTx(); }
+      else if (e.key === 'Escape') closeDelTxModal();
+    });
+  }
+  if (confirmBtn) confirmBtn.addEventListener('click', confirmDeleteTx);
+  document.getElementById('delTxCancel')?.addEventListener('click', closeDelTxModal);
 }
