@@ -3,6 +3,41 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.1.8] — 2026-06-02
+
+### Añadido
+- **Gestión de activos (tickers/símbolos)** desde el menú lateral → **"Activos"**.
+  - Alta de nuevos activos indicando símbolo, nombre, plataforma y fuente de
+    precio (**CoinGecko**, **Yahoo Finance** o **manual**). A los tickers nuevos
+    se les asigna automáticamente un color de la paleta para gráficos e iconos.
+  - Baja de activos existentes. **No se permite eliminar** un activo con
+    movimientos registrados (protege la integridad del histórico y los cálculos
+    FIFO); primero hay que borrar esos movimientos desde el Historial.
+- **Reverificación de contraseña para operaciones sensibles.** Antes de
+  **persistir** un alta o una baja de activo se pide la contraseña de la app en
+  un cuadro de diálogo y se valida server-side en el nuevo endpoint
+  `POST /api/verify-password` (bcrypt contra `APP_PASSWORD_HASH`, autenticado con
+  JWT y con el mismo rate-limit que el login: 5 fallos / 10 min por IP).
+- La lista de activos se persiste **cifrada E2E** como un campo `assets` más
+  dentro del blob (`enc_ciphertext`). El servidor sigue sin ver datos en claro y
+  **no hubo cambios de esquema** en la base de datos.
+
+### Cambiado
+- El `<select>` de activos del formulario "Operar", el editor de precios, el
+  dashboard, el historial, las comisiones y el gráfico ampliado ahora se
+  construyen dinámicamente desde el mapa `ASSETS` en memoria, ya no desde una
+  lista fija en el HTML.
+- `constants.js` separa `DEFAULT_ASSETS` (activos de fábrica) del mapa mutable
+  `ASSETS`; `setAssets()` lo reescribe in-place al hidratar y siembra los
+  defaults si el guardado llega vacío (compatibilidad con cuentas previas).
+- `login_attempts.method` admite el valor `reauth` para auditar las
+  reverificaciones de contraseña.
+
+### Seguridad
+- `verify-password` responde **403** (no 401) ante contraseña incorrecta, para
+  que un fallo de reverificación **no** cierre la sesión activa; el 401 queda
+  reservado a JWT ausente/expirado.
+
 ## [0.1.7] — 2026-05-29
 
 ### Seguridad
@@ -150,6 +185,7 @@ y versionado [SemVer](https://semver.org/lang/es/).
 - Backend: 3 Netlify Functions (`login`, `data-get`, `data-save`).
 - Frontend refactorizado de un único `index.html` a módulos ES.
 
+[0.1.8]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.4...v0.1.5

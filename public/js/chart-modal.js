@@ -13,6 +13,10 @@ const state = {
   visibleAssets: new Set(Object.keys(ASSETS)),
 };
 
+// Activos ya "conocidos" por el modal. Sirve para auto-mostrar los tickers
+// nuevos (añadidos tras cargar) sin resetear los que el usuario haya ocultado.
+const knownAssets = new Set(Object.keys(ASSETS));
+
 let resizeRaf = null;
 let currentTooltipFn = null;     // (idx) => HTML
 let currentMonths = [];          // referencia para el cursor
@@ -591,6 +595,10 @@ function updateSummary(months, byMonth) {
 function renderAssetChips() {
   const container = document.getElementById('chartAssetChips');
   if (!container) return;
+  // Tickers nuevos desde la última apertura → visibles por defecto.
+  Object.keys(ASSETS).forEach(k => {
+    if (!knownAssets.has(k)) { knownAssets.add(k); state.visibleAssets.add(k); }
+  });
   container.innerHTML = Object.entries(ASSETS).map(([k, meta]) => `
     <button class="chip asset-chip ${state.visibleAssets.has(k) ? 'active' : ''}" data-asset="${k}">
       <span class="chip-dot" style="background:${meta.color}"></span>${meta.short}

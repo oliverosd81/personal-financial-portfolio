@@ -38,6 +38,7 @@ import {
   resetFilters,
   toggleFilterPanel,
 } from './filters.js';
+import { renderAssetOptions, setupAssetsModal } from './assets.js';
 import { dismissHint, maybeShowHint } from './install-hint.js';
 import { initTheme, setupMenu, closeSideMenu } from './theme.js';
 import { setupChartModal } from './chart-modal.js';
@@ -45,6 +46,7 @@ import { setupChartModal } from './chart-modal.js';
 // ============ INIT ============
 function initApp() {
   setToday();
+  renderAssetOptions();
   renderPriceUpdater();
   renderDashboard();
   renderHistory();
@@ -336,6 +338,7 @@ function setupActionButtons() {
 initTheme();
 setupTabNav();
 setupActionButtons();
+setupAssetsModal();
 document.getElementById('loginForm').addEventListener('submit', handleLogin);
 const passkeyBtn = document.getElementById('passkeyLoginBtn');
 if (passkeyBtn) passkeyBtn.addEventListener('click', handlePasskeyLogin);

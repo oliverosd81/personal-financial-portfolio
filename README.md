@@ -1,6 +1,6 @@
 # Portfolio App — Despliegue en Netlify + Neon
 
-> **v0.1.0** · Cifrado E2E + Passkeys (Face ID / Touch ID)
+> **v0.1.8** · Cifrado E2E + Passkeys (Face ID / Touch ID) + gestión de activos
 
 ## Resumen
 - **Frontend**: PWA en `public/` (HTML + JS modular).
@@ -97,6 +97,23 @@ Introduce tu contraseña. Te devuelve un hash bcrypt — cópialo entero.
 - Abre la URL en **Safari**.
 - **Compartir** → **Añadir a pantalla de inicio**.
 
+## Gestionar activos (tickers / símbolos)
+
+Desde el **menú lateral → "Activos"** puedes añadir o eliminar los tickers con
+los que operas:
+
+- **Añadir**: indica símbolo (ej. `SOL`), nombre, plataforma y la fuente de
+  precio — **CoinGecko** (cripto, usando su `id`, ej. `solana`), **Yahoo
+  Finance** (acciones/ETF, usando el símbolo, ej. `MWRD.PA`) o **manual** (sin
+  API; el precio se introduce a mano en la pestaña *Precios*).
+- **Eliminar**: sólo es posible si el activo **no tiene movimientos** asociados;
+  si los tiene, primero hay que borrarlos desde el *Historial*.
+
+> 🔒 **Medida de seguridad:** antes de **guardar** un alta o una baja en la base
+> de datos se pide la **contraseña de la app** en un cuadro de diálogo, que se
+> reverifica server-side (`/api/verify-password`). La lista de activos viaja
+> **cifrada E2E** junto al resto de tus datos: el servidor nunca la ve en claro.
+
 ## Cambiar la contraseña
 
 ⚠️ Cuidado: cambiar `APP_PASSWORD_HASH` sin más **invalida la KEK_pw**, así que
@@ -126,11 +143,13 @@ portfolio-app/
 │       ├── passkeys.js      # WebAuthn + extensión PRF
 │       ├── state.js         # Estado global + DEK en memoria/sessionStorage
 │       ├── sync.js          # Cifrado de payload + debounced save
+│       ├── assets.js        # Alta/baja de tickers + gate de contraseña
 │       └── ...
 ├── netlify/functions/
 │   ├── _auth.js
 │   ├── _webauthn.js
 │   ├── login.js
+│   ├── verify-password.js  # reverificación de contraseña (operaciones sensibles)
 │   ├── data-get.js
 │   ├── data-save.js
 │   ├── passkey-register-start.js
@@ -157,7 +176,10 @@ portfolio-app/
 - JWT firmado con `JWT_SECRET`, expira en 1h.
 - `sessionStorage` (token + DEK) — se borra al cerrar Safari/PWA.
 - Sanitización de payloads en `data-save` (límite 800KB).
-- Auditoría de logins en `login_attempts` con método (`password` / `passkey`).
+- Auditoría de logins en `login_attempts` con método (`password` / `passkey` / `reauth`).
+- Reverificación de contraseña (`/api/verify-password`) para alta/baja de activos:
+  exige JWT válido + bcrypt, mismo rate-limit que el login, y responde `403` (no
+  `401`) ante contraseña incorrecta para no cerrar la sesión activa.
 
 ## Troubleshooting
 

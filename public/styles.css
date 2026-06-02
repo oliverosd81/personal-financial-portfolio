@@ -1892,6 +1892,177 @@ html.theme-light .chart-card-tappable:hover .chart-expand-hint {
   font-family: 'JetBrains Mono', monospace;
 }
 
+/* ============ MODAL GESTIÓN DE ACTIVOS ============ */
+.assets-modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 20px calc(28px + var(--safe-bottom));
+  -webkit-overflow-scrolling: touch;
+}
+
+.assets-section-label {
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+}
+
+.asset-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  border-radius: 12px;
+  margin-bottom: 8px;
+}
+
+.asset-row-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.asset-row-name {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.asset-row-key {
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-left: 4px;
+}
+
+.asset-row-meta {
+  font-size: 10.5px;
+  color: var(--text-dim);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.asset-row-del {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid var(--border-soft);
+  color: var(--red);
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.asset-row-del:active {
+  background: var(--red);
+  color: #fff;
+}
+
+.asset-row-lock {
+  flex-shrink: 0;
+  font-size: 10px;
+  color: var(--text-muted);
+  padding: 4px 8px;
+  border: 1px dashed var(--border-soft);
+  border-radius: 8px;
+}
+
+.na-status {
+  font-size: 12px;
+  color: var(--text-dim);
+  min-height: 16px;
+  margin: 4px 0 10px;
+}
+
+.na-status.error {
+  color: var(--red);
+}
+
+/* ============ MODAL CONFIRMAR CONTRASEÑA ============ */
+.pw-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 700;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.pw-modal.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.pw-modal-box {
+  width: 100%;
+  max-width: 360px;
+  background: var(--bg-elev, var(--bg-card));
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 24px 22px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
+.pw-modal-title {
+  font-family: 'Fraunces', serif;
+  font-weight: 300;
+  font-size: 22px;
+  letter-spacing: -0.01em;
+  margin-bottom: 8px;
+}
+
+.pw-modal-title em {
+  color: var(--accent);
+  font-style: italic;
+}
+
+.pw-modal-message {
+  font-size: 13px;
+  color: var(--text-dim);
+  line-height: 1.45;
+  margin-bottom: 16px;
+}
+
+.pw-modal-box input[type="password"] {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  color: var(--text);
+  font-size: 16px;
+  letter-spacing: 0.05em;
+}
+
+.pw-modal-box input[type="password"]:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.pw-modal-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.pw-modal-actions .btn {
+  flex: 1;
+  margin: 0;
+}
+
 /* LANDSCAPE — toolbar más compacta */
 @media (orientation: landscape) and (max-height: 500px) {
   .chart-modal-header {
