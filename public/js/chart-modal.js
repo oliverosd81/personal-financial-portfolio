@@ -599,6 +599,10 @@ function renderAssetChips() {
   Object.keys(ASSETS).forEach(k => {
     if (!knownAssets.has(k)) { knownAssets.add(k); state.visibleAssets.add(k); }
   });
+  // Purgar activos eliminados para no arrastrar claves muertas.
+  [...knownAssets].forEach(k => {
+    if (!ASSETS[k]) { knownAssets.delete(k); state.visibleAssets.delete(k); }
+  });
   container.innerHTML = Object.entries(ASSETS).map(([k, meta]) => `
     <button class="chip asset-chip ${state.visibleAssets.has(k) ? 'active' : ''}" data-asset="${k}">
       <span class="chip-dot" style="background:${meta.color}"></span>${meta.short}
@@ -625,6 +629,9 @@ function debouncedResize() {
 export function openChartModal() {
   const modal = document.getElementById('chartModal');
   if (!modal) return;
+  // Reconstruir los chips en cada apertura para reflejar altas/bajas de activos
+  // hechas durante la sesión (antes sólo se generaban una vez en setup).
+  renderAssetChips();
   modal.classList.add('open');
   modal.setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';

@@ -33,6 +33,13 @@ y versionado [SemVer](https://semver.org/lang/es/).
 - `login_attempts.method` admite el valor `reauth` para auditar las
   reverificaciones de contraseña.
 
+### Corregido
+- El **gráfico ampliado** ("evolución detallada") no incluía los tickers
+  añadidos durante la sesión hasta cerrar y volver a iniciar: los chips de
+  activos sólo se generaban una vez en el setup. Ahora se reconstruyen en cada
+  apertura del modal (los nuevos entran visibles por defecto y los eliminados se
+  purgan del estado).
+
 ### Seguridad
 - `verify-password` responde **403** (no 401) ante contraseña incorrecta, para
   que un fallo de reverificación **no** cierre la sesión activa; el 401 queda
