@@ -97,6 +97,10 @@
   top: calc(env(safe-area-inset-top) + 8px);
   right: 16px;
   z-index: 50;
+  /* Es puramente informativo y se solapa con el botón de menú (arriba-derecha).
+     Sin esto, un indicador atascado (p.ej. estado de error que no se auto-oculta)
+     intercepta los toques y el botón de menú "deja de funcionar". */
+  pointer-events: none;
   background: rgba(20, 20, 20, 0.85);
   -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);

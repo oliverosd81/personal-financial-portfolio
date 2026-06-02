@@ -14,13 +14,23 @@ let pendingSave = null;
 let saveDebounceTimer = null;
 let lastSavedAt = null;
 
+let syncSeq = 0;
+
 export function showSync(text, state = '') {
   const el = document.getElementById('syncIndicator');
   document.getElementById('syncText').textContent = text;
   el.className = 'sync-indicator ' + state;
   el.style.display = 'block';
-  if (state === 'ok') {
-    setTimeout(() => { el.style.display = 'none'; }, 1500);
+  // Auto-ocultar los estados terminales. Antes 'error' se quedaba fijo para
+  // siempre; aunque ahora el chip no captura toques (pointer-events:none), lo
+  // ocultamos para no dejar un aviso obsoleto en pantalla. El contador evita
+  // que un timeout viejo oculte un mensaje más reciente.
+  const seq = ++syncSeq;
+  const hideAfter = state === 'ok' ? 1500 : state === 'error' ? 4000 : 0;
+  if (hideAfter) {
+    setTimeout(() => {
+      if (seq === syncSeq) el.style.display = 'none';
+    }, hideAfter);
   }
 }
 

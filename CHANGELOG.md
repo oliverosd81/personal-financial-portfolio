@@ -3,6 +3,23 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.1.9] — 2026-06-02
+
+### Corregido
+- **Algunos botones dejaban de responder tras un rato de uso** (regresión
+  latente desde v0.1.4). Dos causas:
+  1. `initApp()` se re-ejecuta al volver a iniciar sesión sin recargar la página
+     (p.ej. cuando el token JWT caduca a la hora y un guardado/refresh recibe
+     401). Volvía a registrar todos los listeners, `visibilitychange` y un
+     `setInterval`. Los *toggles* acababan con handlers duplicados: el botón de
+     menú se abría y se cerraba en el mismo tap. Ahora los listeners sobre
+     elementos estáticos se enlazan **una sola vez**.
+  2. El indicador de sincronización (fijo arriba-derecha, sobre el botón de
+     menú) no tenía `pointer-events: none` y su estado de **error** no se
+     auto-ocultaba: un fallo de guardado dejaba el chip tapando el botón e
+     interceptando los toques. Ahora no captura toques y los estados terminales
+     (`ok`/`error`) se auto-ocultan.
+
 ## [0.1.8] — 2026-06-02
 
 ### Añadido
@@ -192,6 +209,7 @@ y versionado [SemVer](https://semver.org/lang/es/).
 - Backend: 3 Netlify Functions (`login`, `data-get`, `data-save`).
 - Frontend refactorizado de un único `index.html` a módulos ES.
 
+[0.1.9]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.5...v0.1.6
