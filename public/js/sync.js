@@ -3,7 +3,7 @@
 // cargado en memoria tras login (password o passkey).
 
 import { SAVE_DEBOUNCE_MS, STORAGE_LEGACY, STORAGE_MIGRATED, ASSETS } from './constants.js';
-import { txs, prices, priceMeta, fxCache, dek, setDek } from './state.js';
+import { txs, prices, priceMeta, fxCache, histPrices, dek, setDek } from './state.js';
 import { apiCall } from './api.js';
 import {
   encryptJson, decryptJson, generateDek, deriveKekFromPassword, wrapDek,
@@ -56,7 +56,7 @@ async function doSave() {
   showSync('Guardando...', '');
   pendingSave = (async () => {
     try {
-      const blob = await encryptJson({ txs, prices, priceMeta, fxCache, assets: ASSETS }, dek);
+      const blob = await encryptJson({ txs, prices, priceMeta, fxCache, histPrices, assets: ASSETS }, dek);
       const res = await apiCall('/data-save', {
         method: 'POST',
         body: JSON.stringify({ encIv: blob.iv, encCiphertext: blob.ct }),

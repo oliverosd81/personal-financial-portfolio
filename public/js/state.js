@@ -11,6 +11,8 @@ export let txs = [];
 export let prices = {};
 export let priceMeta = {};
 export let fxCache = {};
+// Cierres mensuales en EUR por activo: { ETH: { '2026-01': 2890.5, ... }, ... }
+export let histPrices = {};
 
 const DEK_SESSION_KEY = 'portfolio_dek_v1';
 
@@ -27,6 +29,7 @@ export function hydrateFromServer(data) {
   prices = data?.prices || {};
   priceMeta = data?.priceMeta || {};
   fxCache = data?.fxCache || {};
+  histPrices = data?.histPrices || {};
   // Lista de activos personalizada (si existe). setAssets siembra los defaults
   // automáticamente cuando llega vacía o ausente (cuentas previas a esta versión).
   setAssets(data?.assets);

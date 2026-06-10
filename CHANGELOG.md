@@ -3,6 +3,29 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.1.13] — 2026-06-10
+
+### Añadido
+- **Línea de valor de mercado en el gráfico de evolución ampliado**: además del
+  coste base, el gráfico de tipo *Línea* muestra ahora la evolución del valor
+  del portfolio mes a mes (unidades en cartera al cierre de cada mes × cierre
+  mensual del activo). El coste base pasa a verse punteado debajo cuando hay
+  datos de valor, y el tooltip añade **Valor** y **P&L latente** por mes.
+- **Precios históricos mensuales** (`public/js/hist-prices.js`):
+  - Cripto: CoinGecko `market_chart` (hasta 365 días atrás en el plan gratuito).
+  - Bolsa/ETF: Yahoo Finance vía la Netlify Function (`history=monthly`,
+    rango 5 años), con conversión USD→EUR por mes (Frankfurter) si hiciera falta.
+  - Los cierres de meses pasados son inmutables: se **cachean en el blob
+    cifrado** (`histPrices`) y solo se consultan los meses que falten (máximo
+    un intento por activo y sesión). El mes en curso usa el precio en vivo.
+  - Los meses sin precio disponible (p.ej. cripto de hace más de un año) se
+    omiten de la línea de valor sin romper el resto del gráfico.
+- El pie del modal muestra también el **Valor** actual de los activos visibles.
+
+### Cambiado
+- `yahoo-quote.js` acepta `?history=monthly` y devuelve cierres mensuales
+  (`{ currency, points: [{ month, close }] }`) con cache de 1 hora.
+
 ## [0.1.12] — 2026-06-02
 
 ### Añadido

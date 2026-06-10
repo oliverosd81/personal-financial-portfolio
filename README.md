@@ -1,6 +1,6 @@
 # Portfolio App — Despliegue en Netlify + Neon
 
-> **v0.1.12** · Cifrado E2E + Passkeys (Face ID / Touch ID) + gestión de activos
+> **v0.1.13** · Cifrado E2E + Passkeys (Face ID / Touch ID) + gestión de activos + evolución del valor de mercado
 
 ## Resumen
 - **Frontend**: PWA en `public/` (HTML + JS modular).
@@ -113,6 +113,21 @@ los que operas:
 > de datos se pide la **contraseña de la app** en un cuadro de diálogo, que se
 > reverifica server-side (`/api/verify-password`). La lista de activos viaja
 > **cifrada E2E** junto al resto de tus datos: el servidor nunca la ve en claro.
+
+## Gráfico de evolución mensual
+
+El gráfico ampliado (tocar la tarjeta *evolución mensual* del dashboard) pinta
+dos series:
+
+- **Coste base** (punteado): aportaciones netas acumuladas vía FIFO.
+- **Valor de mercado** (línea de acento): unidades en cartera al cierre de cada
+  mes × cierre mensual del activo. El mes en curso usa el precio en vivo.
+
+Los cierres mensuales se obtienen de **CoinGecko** (cripto; el plan gratuito
+limita a los últimos 365 días) y de **Yahoo Finance** (bolsa/ETF, hasta 5 años,
+vía `/api/yahoo-quote?history=monthly`). Como los meses cerrados no cambian, se
+cachean **cifrados E2E** en el blob (`histPrices`) y solo se piden los que
+falten. Los meses sin precio disponible se omiten de la línea de valor.
 
 ## Cambiar la contraseña
 

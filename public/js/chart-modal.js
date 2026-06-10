@@ -2,10 +2,11 @@
 // rango temporal, chips de activos, tooltips al arrastrar.
 
 import { ASSETS } from './constants.js';
-import { txs } from './state.js';
+import { txs, prices, histPrices } from './state.js';
 import { txToEur } from './fx.js';
 import { fmt, fmtSmart } from './format.js';
 import { computePositions } from './fifo.js';
+import { ensureHistPrices, currentMonthKey } from './hist-prices.js';
 
 const state = {
   type: 'line',                                 // line | stacked | bars | compare
@@ -47,9 +48,10 @@ function generateMonthRange(start, end) {
 }
 
 function emptyBucket() {
-  const b = { costBaseByAsset: {}, inflowByAsset: {}, outflowByAsset: {}, proceedsByAsset: {} };
+  const b = { costBaseByAsset: {}, qtyByAsset: {}, inflowByAsset: {}, outflowByAsset: {}, proceedsByAsset: {} };
   Object.keys(ASSETS).forEach(k => {
     b.costBaseByAsset[k] = 0;
+    b.qtyByAsset[k] = 0;
     b.inflowByAsset[k] = 0;
     b.outflowByAsset[k] = 0;
     b.proceedsByAsset[k] = 0;
@@ -102,6 +104,8 @@ function computeMonthlySeries() {
     Object.keys(ASSETS).forEach(asset => {
       byMonth[m].costBaseByAsset[asset] =
         lotsByAsset[asset].reduce((s, l) => s + l.costEur, 0);
+      byMonth[m].qtyByAsset[asset] =
+        lotsByAsset[asset].reduce((s, l) => s + l.qty, 0);
     });
   });
 
@@ -110,19 +114,41 @@ function computeMonthlySeries() {
   const allMonths = generateMonthRange(monthKeys[0], monthKeys[monthKeys.length - 1]);
 
   let lastCostBase = {};
-  Object.keys(ASSETS).forEach(k => lastCostBase[k] = 0);
+  let lastQty = {};
+  Object.keys(ASSETS).forEach(k => { lastCostBase[k] = 0; lastQty[k] = 0; });
   const filled = {};
   allMonths.forEach(m => {
     if (byMonth[m]) {
       lastCostBase = { ...byMonth[m].costBaseByAsset };
+      lastQty = { ...byMonth[m].qtyByAsset };
       filled[m] = byMonth[m];
     } else {
       filled[m] = emptyBucket();
       filled[m].costBaseByAsset = { ...lastCostBase };
+      filled[m].qtyByAsset = { ...lastQty };
     }
   });
 
   return { months: allMonths, byMonth: filled };
+}
+
+// Valor de mercado al cierre de cada mes: unidades en cartera × cierre mensual
+// (mes en curso → precio en vivo). Devuelve null en los meses donde falta el
+// precio de algún activo con posición (p.ej. cripto de hace más de un año).
+function computeValueSeries(months, byMonth, assets) {
+  const cur = currentMonthKey();
+  return months.map(m => {
+    let total = 0;
+    let complete = true;
+    assets.forEach(a => {
+      const qty = byMonth[m].qtyByAsset[a] || 0;
+      if (qty <= 0) return;
+      const price = m === cur ? prices[a] : (histPrices[a] || {})[m];
+      if (price == null) { complete = false; return; }
+      total += qty * price;
+    });
+    return complete ? total : null;
+  });
 }
 
 function applyRange(months) {
@@ -204,10 +230,12 @@ function renderLine(svg, w, h, months, byMonth) {
   const assets = visibleAssets();
 
   const totals = months.map(m => assets.reduce((s, a) => s + (byMonth[m].costBaseByAsset[a] || 0), 0));
+  const vals = computeValueSeries(months, byMonth, assets);
   const positions = computePositions();
   const currentValue = assets.reduce((s, a) => s + (positions[a]?.currentValue || 0), 0);
+  const hasValueLine = vals.filter(v => v != null).length >= 2;
 
-  const allY = [...totals, currentValue, 0];
+  const allY = [...totals, ...vals.filter(v => v != null), currentValue, 0];
   const maxY = Math.max(...allY, 1) * 1.12;
 
   const stepX = months.length > 1 ? box.w / (months.length - 1) : 0;
@@ -216,7 +244,7 @@ function renderLine(svg, w, h, months, byMonth) {
 
   let s = renderGrid(w, h, maxY) + renderXLabels(w, h, months);
 
-  // Líneas finas por activo
+  // Líneas finas por activo (coste base)
   if (assets.length > 1) {
     assets.forEach(a => {
       const meta = ASSETS[a];
@@ -229,12 +257,12 @@ function renderLine(svg, w, h, months, byMonth) {
     });
   }
 
-  // Total + área
+  // Coste base total: punteado si hay línea de valor, acento sólido si no
   let totalPath = '';
   totals.forEach((v, i) => {
     totalPath += i === 0 ? `M ${xAt(i)} ${yScale(v)}` : ` L ${xAt(i)} ${yScale(v)}`;
   });
-  if (months.length > 1) {
+  if (!hasValueLine && months.length > 1) {
     const areaPath = totalPath + ` L ${xAt(months.length - 1)} ${box.y + box.h} L ${xAt(0)} ${box.y + box.h} Z`;
     s += `
       <defs>
@@ -246,14 +274,52 @@ function renderLine(svg, w, h, months, byMonth) {
       <path d="${areaPath}" fill="url(#totalGrad)"/>
     `;
   }
-  s += `<path d="${totalPath}" fill="none" stroke="${colors['--accent']}" stroke-width="2.5"/>`;
+  s += hasValueLine
+    ? `<path d="${totalPath}" fill="none" stroke="${colors['--text-dim']}" stroke-width="1.5" stroke-dasharray="4 4"/>`
+    : `<path d="${totalPath}" fill="none" stroke="${colors['--accent']}" stroke-width="2.5"/>`;
 
-  // Línea hacia valor actual
+  // Línea de valor de mercado (segmentos contiguos con precio disponible)
+  if (hasValueLine) {
+    let valuePath = '';
+    let areaPaths = '';
+    let seg = [];
+    const flushSeg = () => {
+      if (seg.length === 0) return;
+      let p = '';
+      seg.forEach(({ i, v }, j) => {
+        p += j === 0 ? `M ${xAt(i)} ${yScale(v)}` : ` L ${xAt(i)} ${yScale(v)}`;
+      });
+      valuePath += p;
+      if (seg.length > 1) {
+        areaPaths += `<path d="${p} L ${xAt(seg[seg.length - 1].i)} ${box.y + box.h} L ${xAt(seg[0].i)} ${box.y + box.h} Z" fill="url(#valueGrad)"/>`;
+      }
+      seg = [];
+    };
+    vals.forEach((v, i) => {
+      if (v == null) flushSeg();
+      else seg.push({ i, v });
+    });
+    flushSeg();
+    s += `
+      <defs>
+        <linearGradient id="valueGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${colors['--accent']}" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="${colors['--accent']}" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      ${areaPaths}
+      <path d="${valuePath}" fill="none" stroke="${colors['--accent']}" stroke-width="2.5"/>
+    `;
+  }
+
+  // Punto de valor actual al final
   if (currentValue > 0 && months.length > 0) {
     const cx = xAt(months.length - 1);
     const cy = yScale(currentValue);
-    const lastTotalY = yScale(totals[totals.length - 1]);
-    s += `<line x1="${cx}" y1="${lastTotalY}" x2="${cx}" y2="${cy}" stroke="${colors['--accent']}" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+    if (!hasValueLine) {
+      const lastTotalY = yScale(totals[totals.length - 1]);
+      s += `<line x1="${cx}" y1="${lastTotalY}" x2="${cx}" y2="${cy}" stroke="${colors['--accent']}" stroke-width="1.5" stroke-dasharray="3 3"/>`;
+    }
     s += `<circle cx="${cx}" cy="${cy}" r="5" fill="${colors['--accent']}" stroke="${colors['--bg-card']}" stroke-width="2"/>`;
     const labelAbove = cy > box.y + 20;
     const ly = labelAbove ? cy - 10 : cy + 18;
@@ -265,13 +331,23 @@ function renderLine(svg, w, h, months, byMonth) {
   currentTooltipFn = (i) => {
     const m = months[i];
     const tot = totals[i];
+    const val = vals[i];
+    const rows = [];
+    if (val != null) {
+      rows.push({ label: 'Valor', value: `€${fmt(val)}`, color: colors['--accent'] });
+      const pnl = val - tot;
+      rows.push({
+        label: 'P&L latente',
+        value: `${pnl >= 0 ? '+' : '−'}€${fmt(Math.abs(pnl))}`,
+        color: pnl >= 0 ? colors['--green'] : colors['--red'],
+      });
+    }
+    rows.push({ label: 'Coste base', value: `€${fmt(tot)}`, color: val != null ? colors['--text-dim'] : colors['--accent'] });
     const detail = assets
       .map(a => ({ asset: a, color: ASSETS[a].color, value: byMonth[m].costBaseByAsset[a] || 0 }))
       .filter(d => d.value > 0);
-    return tooltipHtml(fmtMonth(m), [
-      { label: 'Coste base', value: `€${fmt(tot)}`, color: colors['--accent'] },
-      ...detail.map(d => ({ label: ASSETS[d.asset].short, value: `€${fmt(d.value)}`, color: d.color })),
-    ]);
+    rows.push(...detail.map(d => ({ label: ASSETS[d.asset].short, value: `€${fmt(d.value)}`, color: d.color })));
+    return tooltipHtml(fmtMonth(m), rows);
   };
   currentMonths = months;
   currentXMode = 'edge';
@@ -545,6 +621,15 @@ function render() {
   const data = computeMonthlySeries();
   const months = applyRange(data.months);
 
+  // Bajar cierres mensuales que falten y repintar al llegar. ensureHistPrices
+  // devuelve false si no hay nada pendiente, así que no hay bucle de renders.
+  if (data.months.length > 0) {
+    ensureHistPrices(data.months).then(changed => {
+      const modal = document.getElementById('chartModal');
+      if (changed && modal?.classList.contains('open')) render();
+    });
+  }
+
   // Si no es 'compare' y no hay meses → estado vacío
   if (state.type !== 'compare' && months.length === 0) {
     svg.innerHTML = `<text x="50%" y="50%" text-anchor="middle" fill="${colors['--text-muted']}" font-family="Inter" font-size="14">Sin movimientos para mostrar</text>`;
@@ -580,11 +665,14 @@ function updateSummary(months, byMonth) {
   }
   if (months.length === 0) { el.textContent = '—'; return; }
   const assets = visibleAssets();
+  const positions = computePositions();
+  const currentValue = assets.reduce((s, a) => s + (positions[a]?.currentValue || 0), 0);
   const last = months[months.length - 1];
   const totalCost = assets.reduce((s, a) => s + (byMonth[last].costBaseByAsset[a] || 0), 0);
   const totalIn = months.reduce((s, m) => s + assets.reduce((ss, a) => ss + (byMonth[m].inflowByAsset[a] || 0), 0), 0);
   const totalOut = months.reduce((s, m) => s + assets.reduce((ss, a) => ss + (byMonth[m].proceedsByAsset[a] || 0), 0), 0);
   el.innerHTML = `
+    <span>Valor <strong>€${fmtSmart(currentValue)}</strong></span>
     <span>Coste base <strong>€${fmtSmart(totalCost)}</strong></span>
     <span>Aportado <strong class="up">€${fmtSmart(totalIn)}</strong></span>
     <span>Retirado <strong class="down">€${fmtSmart(totalOut)}</strong></span>
