@@ -73,32 +73,69 @@ function computeMonthlySeries() {
   sorted.forEach(tx => {
     const m = tx.date.slice(0, 7);
     if (!byMonth[m]) byMonth[m] = emptyBucket();
-    const { eur, feeEur } = txToEur(tx);
-    const lots = lotsByAsset[tx.asset];
-
-    if (tx.type === 'sell') {
-      let remaining = tx.qty || 0;
+    if (tx.type === 'convert') {
+      const fromLots = lotsByAsset[tx.fromAsset];
+      let remaining = tx.fromQty || 0;
       let removed = 0;
-      while (remaining > 0 && lots.length > 0) {
-        const lot = lots[0];
-        if (lot.qty <= remaining) {
-          removed += lot.costEur;
-          remaining -= lot.qty;
-          lots.shift();
-        } else {
-          const portion = remaining / lot.qty;
-          const taken = lot.costEur * portion;
-          removed += taken;
-          lot.costEur -= taken;
-          lot.qty -= remaining;
-          remaining = 0;
+      if (fromLots) {
+        while (remaining > 0 && fromLots.length > 0) {
+          const lot = fromLots[0];
+          if (lot.qty <= remaining) {
+            removed += lot.costEur;
+            remaining -= lot.qty;
+            fromLots.shift();
+          } else {
+            const portion = remaining / lot.qty;
+            const taken = lot.costEur * portion;
+            removed += taken;
+            lot.costEur -= taken;
+            lot.qty -= remaining;
+            remaining = 0;
+          }
         }
       }
-      byMonth[m].outflowByAsset[tx.asset] += removed;
-      byMonth[m].proceedsByAsset[tx.asset] += eur;
+      if (byMonth[m].outflowByAsset[tx.fromAsset] != null) {
+        byMonth[m].outflowByAsset[tx.fromAsset] += removed;
+        byMonth[m].proceedsByAsset[tx.fromAsset] += eur;
+      }
+      if (lotsByAsset[tx.toAsset] && (tx.toQty || 0) > 0) {
+        lotsByAsset[tx.toAsset].push({ qty: tx.toQty, costEur: eur + feeEur });
+        if (byMonth[m].inflowByAsset[tx.toAsset] != null) {
+          byMonth[m].inflowByAsset[tx.toAsset] += eur + feeEur;
+        }
+      }
+    } else if (tx.type === 'sell') {
+      let remaining = tx.qty || 0;
+      let removed = 0;
+      const lots = lotsByAsset[tx.asset];
+      if (lots) {
+        while (remaining > 0 && lots.length > 0) {
+          const lot = lots[0];
+          if (lot.qty <= remaining) {
+            removed += lot.costEur;
+            remaining -= lot.qty;
+            lots.shift();
+          } else {
+            const portion = remaining / lot.qty;
+            const taken = lot.costEur * portion;
+            removed += taken;
+            lot.costEur -= taken;
+            lot.qty -= remaining;
+            remaining = 0;
+          }
+        }
+      }
+      if (byMonth[m].outflowByAsset[tx.asset] != null) {
+        byMonth[m].outflowByAsset[tx.asset] += removed;
+        byMonth[m].proceedsByAsset[tx.asset] += eur;
+      }
     } else if ((tx.qty || 0) > 0) {
-      lots.push({ qty: tx.qty, costEur: eur + feeEur });
-      byMonth[m].inflowByAsset[tx.asset] += eur + feeEur;
+      if (lotsByAsset[tx.asset]) {
+        lotsByAsset[tx.asset].push({ qty: tx.qty, costEur: eur + feeEur });
+      }
+      if (byMonth[m].inflowByAsset[tx.asset] != null) {
+        byMonth[m].inflowByAsset[tx.asset] += eur + feeEur;
+      }
     }
 
     Object.keys(ASSETS).forEach(asset => {

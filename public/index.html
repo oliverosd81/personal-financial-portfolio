@@ -17,8 +17,8 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,600;9..144,800&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500;600;700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=0.1.13">
-  <script type="module" src="./js/app.js?v=0.1.13"></script>
+  <link rel="stylesheet" href="./styles.css?v=0.1.14">
+  <script type="module" src="./js/app.js?v=0.1.14"></script>
 </head>
 
 <body>
@@ -47,7 +47,7 @@
         </button>
       </form>
       <div class="login-footer mono">cifrado E2E · sólo accesible para ti</div>
-      <div class="login-version mono" id="loginVersion">v0.1.13</div>
+      <div class="login-version mono" id="loginVersion">v0.1.14</div>
     </div>
   </div>
 
@@ -158,7 +158,7 @@
           </span>
         </button>
       </div>
-      <div class="side-menu-footer mono" id="appVersion">v0.1.13</div>
+      <div class="side-menu-footer mono" id="appVersion">v0.1.14</div>
     </aside>
 
     <div class="total-card">
@@ -269,7 +269,7 @@
       <div id="assetsList"></div>
     </div>
 
-    <!-- ADD / WITHDRAW -->
+    <!-- ADD / WITHDRAW / CONVERT -->
     <div class="view" id="view-add">
       <div class="form-card">
         <div class="op-toggle">
@@ -279,10 +279,28 @@
           <button type="button" class="op-btn" data-op="sell">
             <span class="op-icon">↑</span> Retiro
           </button>
+          <button type="button" class="op-btn" data-op="convert">
+            <span class="op-icon">⇄</span> Conversión
+          </button>
         </div>
-        <div class="form-group">
-          <label>Activo</label>
+        <div class="form-group" id="formGroupAsset">
+          <label id="assetLabel">Activo</label>
           <select id="txAsset"><!-- opciones generadas dinámicamente desde ASSETS --></select>
+        </div>
+        <div class="form-group" id="formGroupTargetAsset" style="display:none">
+          <label id="targetAssetLabel">Activo recibido (destino)</label>
+          <select id="txTargetAsset"><!-- opciones generadas dinámicamente desde ASSETS --></select>
+        </div>
+        <div class="form-group" id="formGroupFromQty" style="display:none">
+          <label id="fromQtyLabel">Unidades entregadas <span style="color:var(--red);text-transform:none;letter-spacing:0">(obligatorio)</span></label>
+          <input type="number" id="txFromQty" step="0.00000001" placeholder="0.00" inputmode="decimal" />
+          <div class="rate-hint" id="fromAvailableHint" style="display:none"></div>
+        </div>
+        <div class="form-group" id="formGroupQty">
+          <label id="qtyLabel">Unidades recibidas <span
+              style="color:var(--text-muted);text-transform:none;letter-spacing:0">(opcional)</span></label>
+          <input type="number" id="txQty" step="0.00000001" placeholder="0.00" inputmode="decimal" />
+          <div class="rate-hint" id="availableHint" style="display:none"></div>
         </div>
         <div class="form-group">
           <label id="amountLabel">Importe aportado</label>
@@ -294,12 +312,7 @@
             </div>
           </div>
           <div class="rate-hint" id="rateHint" style="display:none"></div>
-        </div>
-        <div class="form-group">
-          <label id="qtyLabel">Unidades recibidas <span
-              style="color:var(--text-muted);text-transform:none;letter-spacing:0">(opcional)</span></label>
-          <input type="number" id="txQty" step="0.00000001" placeholder="0.00" inputmode="decimal" />
-          <div class="rate-hint" id="availableHint" style="display:none"></div>
+          <div class="rate-hint" id="amountEstimateHint" style="display:none"></div>
         </div>
         <div class="form-group">
           <label>Comisión <span style="color:var(--text-muted);text-transform:none;letter-spacing:0">(opcional, en la
@@ -401,6 +414,7 @@
             <button class="chip active" data-type="all">Todos</button>
             <button class="chip" data-type="buy">Aportaciones</button>
             <button class="chip" data-type="sell">Retiros</button>
+            <button class="chip" data-type="convert">Conversiones</button>
           </div>
         </div>
 

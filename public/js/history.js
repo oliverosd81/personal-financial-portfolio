@@ -46,7 +46,13 @@ function applyHistoryFilters(list) {
 
   let out = list.filter(tx => {
     if (histFilters.type !== 'all' && tx.type !== histFilters.type) return false;
-    if (histFilters.asset !== 'all' && tx.asset !== histFilters.asset) return false;
+    if (histFilters.asset !== 'all') {
+      if (tx.type === 'convert') {
+        if (tx.fromAsset !== histFilters.asset && tx.toAsset !== histFilters.asset) return false;
+      } else if (tx.asset !== histFilters.asset) {
+        return false;
+      }
+    }
     const d = tx.date || '';
     if (byYear && d.slice(0, 4) !== histFilters.year) return false;
     if (byMonth && d.slice(5, 7) !== histFilters.month) return false;
@@ -72,12 +78,12 @@ export function renderHistory() {
     list.innerHTML = `
       <div class="empty">
         <div class="display">Sin movimientos</div>
-        <p>Tus aportaciones aparecerán aquí ordenadas por fecha.</p>
+        <p>Tus aportaciones y conversiones aparecerán aquí ordenadas por fecha.</p>
       </div>`;
     return;
   }
 
-  // Pre-computar P&L de cada retiro vía FIFO por activo (sobre el histórico completo)
+  // Pre-computar P&L de cada retiro y conversión vía FIFO por activo (sobre el histórico completo)
   const sellPnlMap = {};
   Object.keys(ASSETS).forEach(k => {
     const state = buildFifoState(k);
@@ -105,13 +111,52 @@ export function renderHistory() {
   }
 
   list.innerHTML = sorted.map(tx => {
-    const meta = ASSETS[tx.asset];
     const { eur, feeEur } = txToEur(tx);
     const dStr = new Date(tx.date).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
     const isUsd = tx.currency === 'USD';
-    const isSell = tx.type === 'sell';
     const originalAmount = tx.amount != null ? tx.amount : (tx.eur != null ? tx.eur : tx.qty * tx.price);
     const symbol = isUsd ? '$' : '€';
+
+    if (tx.type === 'convert') {
+      const fromMeta = ASSETS[tx.fromAsset] || { name: tx.fromAsset, short: tx.fromAsset, color: '#888' };
+      const toMeta = ASSETS[tx.toAsset] || { name: tx.toAsset, short: tx.toAsset, color: '#888' };
+      const typeBadge = `<span style="color:var(--accent);font-weight:600;font-size:10px;letter-spacing:0.1em;text-transform:uppercase">CONVERSIÓN</span>`;
+
+      const parts = [
+        `${fmt(tx.fromQty, 8)} ${fromMeta.short} → ${fmt(tx.toQty, 8)} ${toMeta.short}`
+      ];
+      if (feeEur > 0) parts.push(`comisión €${fmt(feeEur)}`);
+      if (isUsd) parts.push(`tasa ${fmt(tx.fxRate, 4)}`);
+      const detail = parts.join(' · ');
+
+      let pnlLine = '';
+      if (sellPnlMap[tx.id]) {
+        const w = sellPnlMap[tx.id];
+        const profit = w.pnl >= 0;
+        pnlLine = `<div class="tx-pnl ${profit ? 'up' : 'down'}">P&L (${fromMeta.short}) ${profit ? '+' : '−'}€${fmt(Math.abs(w.pnl))}</div>`;
+      }
+
+      const amountDisplay = isUsd
+        ? `<div class="a" style="color:var(--text)">€${fmt(eur)}</div><div class="u">${symbol}${fmt(originalAmount)}</div>`
+        : `<div class="a" style="color:var(--text)">€${fmt(eur)}</div>`;
+
+      return `
+        <div class="tx tx-convert">
+          <div class="asset-icon" style="margin-right:12px;background:linear-gradient(135deg, ${fromMeta.color || '#627eea'}, ${toMeta.color || '#f3ba2f'});color:#fff;font-size:12px;font-weight:700">⇄</div>
+          <div class="tx-info" style="flex:1">
+            <div class="tx-asset">${fromMeta.name} → ${toMeta.name} · ${typeBadge}${isUsd ? ' <span style="color:var(--text-muted);font-weight:400;font-size:11px">USD</span>' : ''}</div>
+            <div class="tx-date">${dStr.toUpperCase()} · ${detail}</div>
+            ${pnlLine}
+          </div>
+          <div class="tx-amount">
+            ${amountDisplay}
+          </div>
+          <button class="tx-delete" data-tx-id="${tx.id}" aria-label="Eliminar movimiento">×</button>
+        </div>`;
+    }
+
+    const meta = ASSETS[tx.asset] || { name: tx.asset, short: tx.asset, color: '#888' };
+    const isSell = tx.type === 'sell';
 
     const parts = [];
     if (tx.qty > 0) parts.push(`${fmt(tx.qty, 8)} ${meta.short}`);
@@ -138,7 +183,7 @@ export function renderHistory() {
 
     return `
       <div class="tx ${isSell ? 'tx-sell' : ''}">
-        <div class="asset-icon ${meta.icon}" style="margin-right:12px${meta.icon ? '' : `;background:${meta.color};color:#fff`}">${meta.short}</div>
+        <div class="asset-icon ${meta.icon || ''}" style="margin-right:12px${meta.icon ? '' : `;background:${meta.color};color:#fff`}">${meta.short}</div>
         <div class="tx-info" style="flex:1">
           <div class="tx-asset">${meta.name} · ${typeBadge}${isUsd ? ' <span style="color:var(--text-muted);font-weight:400;font-size:11px">USD</span>' : ''}</div>
           <div class="tx-date">${dStr.toUpperCase()} · ${detail}</div>
@@ -307,10 +352,23 @@ export function deleteTx(id) {
   pendingDeleteId = id;
   requiredPhrase = tx.date;                 // ISO AAAA-MM-DD, lo que se teclea
 
-  const meta = ASSETS[tx.asset];
+  let typeLabel = 'Aportación';
+  let shortName = '';
+  if (tx.type === 'convert') {
+    typeLabel = 'Conversión';
+    const fromMeta = ASSETS[tx.fromAsset];
+    const toMeta = ASSETS[tx.toAsset];
+    shortName = `${fromMeta ? fromMeta.short : tx.fromAsset} → ${toMeta ? toMeta.short : tx.toAsset}`;
+  } else if (tx.type === 'sell') {
+    typeLabel = 'Retiro';
+    const meta = ASSETS[tx.asset];
+    shortName = meta ? meta.short : tx.asset;
+  } else {
+    typeLabel = 'Aportación';
+    const meta = ASSETS[tx.asset];
+    shortName = meta ? meta.short : tx.asset;
+  }
   const { eur } = txToEur(tx);
-  const typeLabel = tx.type === 'sell' ? 'Retiro' : 'Aportación';
-  const shortName = meta ? meta.short : tx.asset;
   const human = new Date(tx.date).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' });
 
   const msg = document.getElementById('delTxMessage');

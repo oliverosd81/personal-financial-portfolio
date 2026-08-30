@@ -985,6 +985,11 @@ header h1 em {
   color: var(--red);
 }
 
+.op-btn[data-op="convert"].active {
+  background: rgba(212, 255, 58, 0.15);
+  color: var(--accent);
+}
+
 /* CURRENCY TOGGLE */
 .amount-row {
   display: flex;
@@ -1176,6 +1181,10 @@ header h1 em {
 
 .tx.tx-sell {
   border-left: 3px solid var(--red);
+}
+
+.tx.tx-convert {
+  border-left: 3px solid var(--accent);
 }
 
 .tx-amount {

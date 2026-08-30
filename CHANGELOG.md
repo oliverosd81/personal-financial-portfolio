@@ -3,6 +3,19 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.1.14] — 2026-08-30
+
+### Añadido
+- **Operaciones de Conversión / Swap entre activos** (ej. Tether Gold a ETH, BNB a ETH):
+  - Nuevo selector en la pestaña **Operar**: `Aportación`, `Retiro` y `Conversión`.
+  - Permite elegir activo origen y activo destino, indicar unidades entregadas y recibidas, valoración de la operación (EUR/USD) y comisión.
+  - **Cálculo FIFO y plusvalía/minusvalía realizada** (criterio fiscal en España): consume lotes del activo origen calculando la ganancia o pérdida patrimonial generada y da de alta un nuevo lote en el activo destino con el coste de adquisición imputado.
+  - **Preview dinámico** de la permuta con unidades, coste FIFO, P&L realizada y ratio efectivo de cambio.
+  - Estimación sugerida de valoración por cotización de mercado en vivo.
+  - Soporte completo en el **Historial de movimientos** (badge `CONVERSIÓN`, filtro por tipo `Conversiones`, búsqueda por cualquiera de los activos involucrados y confirmación de borrado protegida).
+  - Integración en el **Dashboard** (posiciones, donut, evolución mensual), **Comisiones** y **Gráfico mensual ampliado**.
+  - Protección de borrado en la gestión de activos si un activo participa en alguna conversión.
+
 ## [0.1.13] — 2026-06-10
 
 ### Añadido

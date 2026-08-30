@@ -1,18 +1,18 @@
 // Motor FIFO (criterio fiscal en España): procesa las txs en orden cronológico
-// para calcular coste base de retiros, P&L realizada y posiciones agregadas.
+// para calcular coste base de retiros y conversiones, P&L realizada y posiciones agregadas.
 
 import { ASSETS } from './constants.js';
 import { txs, prices } from './state.js';
 import { txToEur } from './fx.js';
 
-// Procesa todas las txs de un activo y devuelve:
-//  - lots: aportaciones restantes (qty + costEur por lote, en orden FIFO)
+// Procesa todas las txs que afecten a un activo y devuelve:
+//  - lots: aportaciones/adquisiciones restantes (qty + costEur por lote, en orden FIFO)
 //  - totalQty, totalInvested (lo que queda activo)
-//  - realized: P&L acumulado de retiros
-//  - withdrawals: array de retiros con su coste base FIFO calculado
+//  - realized: P&L acumulado de retiros y conversiones salientes
+//  - withdrawals: array de retiros/conversiones salientes con su coste base FIFO calculado
 export function buildFifoState(asset, upToTxId = null) {
   const assetTxs = txs
-    .filter(t => t.asset === asset)
+    .filter(t => t.asset === asset || (t.type === 'convert' && (t.fromAsset === asset || t.toAsset === asset)))
     .sort((a, b) => {
       // Orden cronológico, desempatando por id (orden de inserción)
       const d = a.date.localeCompare(b.date);
@@ -25,17 +25,22 @@ export function buildFifoState(asset, upToTxId = null) {
 
   for (const tx of assetTxs) {
     const { eur, feeEur } = txToEur(tx);
+    const isConvertOut = tx.type === 'convert' && tx.fromAsset === asset;
+    const isConvertIn = tx.type === 'convert' && tx.toAsset === asset;
+    const isSell = tx.type === 'sell';
 
-    if (tx.type === 'sell') {
-      // Retiro: consumir lotes FIFO hasta cubrir tx.qty
-      let remaining = tx.qty || 0;
+    if (isSell || isConvertOut) {
+      // Retiro o Conversión Saliente: consumir lotes FIFO hasta cubrir las unidades
+      const qtyToWithdraw = isConvertOut ? (tx.fromQty || 0) : (tx.qty || 0);
+      let remaining = qtyToWithdraw;
       let costBase = 0;
 
-      while (remaining > 0 && lots.length > 0) {
+      while (remaining > 1e-7 && lots.length > 0) {
         const lot = lots[0];
-        if (lot.qty <= remaining) {
+        if (lot.qty <= remaining + 1e-7) {
           costBase += lot.costEur;
           remaining -= lot.qty;
+          if (Math.abs(remaining) < 1e-7) remaining = 0;
           lots.shift();
         } else {
           const portion = remaining / lot.qty;
@@ -43,35 +48,40 @@ export function buildFifoState(asset, upToTxId = null) {
           costBase += portionCost;
           lot.qty -= remaining;
           lot.costEur -= portionCost;
+          if (Math.abs(lot.qty) < 1e-7 || Math.abs(lot.costEur) < 1e-6) {
+            lots.shift();
+          }
           remaining = 0;
         }
       }
 
       // P&L = (recibido neto) - coste base
-      // El "recibido" en un retiro es eur (lo que sacaste); la comisión la restamos
+      // En retiro o conversión de salida, la comisión se resta del valor obtenido
       const proceeds = eur - feeEur;
       const pnl = proceeds - costBase;
       realized += pnl;
 
       const w = {
         tx,
-        qtyWithdrawn: tx.qty || 0,
-        qtyShortfall: remaining, // si > 0, has retirado más de lo que tienes registrado
+        qtyWithdrawn: qtyToWithdraw,
+        qtyShortfall: remaining, // si > 0, se ha retirado más de lo registrado
         costBase,
         proceeds,
         pnl,
         feeEur,
+        isConvert: isConvertOut,
       };
       withdrawals.push(w);
 
       if (upToTxId && tx.id === upToTxId) return { lots, withdrawals, realized, currentTxResult: w };
     } else {
-      // Aportación: añadir lote
-      // El coste base de un lote incluye la comisión de la compra
+      // Aportación (buy) o Conversión Entrante (convert in): añadir lote
+      // El coste base de un lote incluye la comisión de la operación
+      const lotQty = isConvertIn ? (tx.toQty || 0) : (tx.qty || 0);
       const lotCost = eur + feeEur;
       lots.push({
-        qty: tx.qty || 0,
-        costEur: tx.qty > 0 ? lotCost : 0, // si no hay qty, no hay lote consumible
+        qty: lotQty,
+        costEur: lotQty > 0 ? lotCost : 0, // si no hay qty, no hay lote consumible
         investedNet: eur, // sin comisión, para reporting separado
         date: tx.date,
         id: tx.id,
@@ -79,13 +89,17 @@ export function buildFifoState(asset, upToTxId = null) {
     }
   }
 
-  const totalQty = lots.reduce((s, l) => s + l.qty, 0);
-  const totalInvested = lots.reduce((s, l) => s + l.costEur, 0);
+  let totalQty = lots.reduce((s, l) => s + l.qty, 0);
+  let totalInvested = lots.reduce((s, l) => s + l.costEur, 0);
+  if (totalQty < 1e-7 || totalInvested < 1e-6) {
+    totalQty = 0;
+    totalInvested = 0;
+  }
 
   return { lots, withdrawals, realized, totalQty, totalInvested };
 }
 
-// Simula un retiro hipotético para preview de P&L (sin guardar nada).
+// Simula un retiro o conversión hipotética para preview de P&L (sin guardar nada).
 export function simulateWithdrawal(asset, qty, proceedsEur, feeEur) {
   const state = buildFifoState(asset);
   let remaining = qty;
@@ -122,50 +136,75 @@ export function computePositions() {
   Object.keys(ASSETS).forEach(k => {
     const state = buildFifoState(k);
 
-    // Comisiones totales (de todas las txs, compras y ventas)
+    // Comisiones totales (de todas las txs que involucren al activo)
     let totalFees = 0;
-    let totalGrossInvested = 0; // bruto histórico aportado (ignora retiros)
+    let totalGrossInvested = 0; // bruto histórico aportado o entrante
     let buyCount = 0;
     let sellCount = 0;
+    let convertCount = 0;
 
-    txs.filter(t => t.asset === k).forEach(t => {
+    txs.forEach(t => {
+      const isAssetDirect = t.asset === k && t.type !== 'convert';
+      const isConvertOut = t.type === 'convert' && t.fromAsset === k;
+      const isConvertIn = t.type === 'convert' && t.toAsset === k;
+
+      if (!isAssetDirect && !isConvertOut && !isConvertIn) return;
+
       const { eur, feeEur } = txToEur(t);
-      totalFees += feeEur;
-      if (t.type === 'sell') {
-        sellCount += 1;
+      if (isConvertOut || isAssetDirect) {
+        totalFees += feeEur;
+      }
+
+      if (t.type === 'sell' || isConvertOut) {
+        if (t.type === 'sell') sellCount += 1;
+        else convertCount += 1;
       } else {
         totalGrossInvested += eur;
-        buyCount += 1;
+        if (t.type === 'buy') buyCount += 1;
+        else convertCount += 1;
       }
     });
 
+    const isClosed = state.totalQty <= 1e-7;
+    const qty = isClosed ? 0 : state.totalQty;
+    const invested = isClosed ? 0 : state.totalInvested;
+    const realized = state.realized;
+    const grossInvested = totalGrossInvested;
+    const closedPnlPct = grossInvested > 0 ? (realized / grossInvested) * 100 : 0;
+
     const p = {
       asset: k,
-      qty: state.totalQty,                     // unidades restantes tras FIFO
-      invested: state.totalInvested,           // coste base de las unidades restantes (incluye comisiones de compra)
-      grossInvested: totalGrossInvested,       // total histórico aportado (sin restar retiros)
-      realized: state.realized,                // P&L acumulado de retiros
+      qty,
+      invested,
+      grossInvested,
+      realized,
       withdrawalCount: state.withdrawals.length,
       fees: totalFees,
-      txCount: buyCount + sellCount,
+      txCount: buyCount + sellCount + convertCount,
       buyCount,
       sellCount,
+      convertCount,
+      isClosed,
+      closedPnlPct,
     };
 
     p.avgPrice = p.qty > 0 ? p.invested / p.qty : 0;
     p.currentPrice = prices[k] || 0;
-    p.currentValue = (p.qty > 0 && p.currentPrice > 0)
+    p.currentValue = (!isClosed && p.qty > 0 && p.currentPrice > 0)
       ? p.qty * p.currentPrice
-      : p.invested;
-    p.hasMarketValue = p.qty > 0 && p.currentPrice > 0;
+      : (isClosed ? 0 : p.invested);
+    p.hasMarketValue = !isClosed && p.qty > 0 && p.currentPrice > 0;
+
     // P&L no realizada (sobre lo que aún tienes en cartera)
-    p.unrealizedPnl = p.currentValue - p.invested;
-    p.unrealizedPnlPct = p.invested > 0 ? (p.unrealizedPnl / p.invested) * 100 : 0;
+    p.unrealizedPnl = isClosed ? 0 : (p.currentValue - p.invested);
+    p.unrealizedPnlPct = (!isClosed && p.invested > 0) ? (p.unrealizedPnl / p.invested) * 100 : 0;
+
     // P&L total = realizada + no realizada
     p.totalPnl = p.realized + p.unrealizedPnl;
-    // Conservamos pnl/pnlPct apuntando al no realizado para compatibilidad con el render existente
-    p.pnl = p.unrealizedPnl;
-    p.pnlPct = p.unrealizedPnlPct;
+
+    // Para compatibilidad con filtros y render:
+    p.pnl = isClosed ? p.realized : p.unrealizedPnl;
+    p.pnlPct = isClosed ? p.closedPnlPct : p.unrealizedPnlPct;
     p.feesPct = p.grossInvested > 0 ? (p.fees / p.grossInvested) * 100 : 0;
 
     map[k] = p;

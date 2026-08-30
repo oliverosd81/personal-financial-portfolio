@@ -58,9 +58,27 @@ export function renderDashboard() {
   } else {
     list.innerHTML = filtered.map(p => {
       const meta = ASSETS[p.asset];
-      const pnlClass = !p.hasMarketValue ? 'neutral' : (p.pnl >= 0 ? 'up' : 'down');
-      const pnlSign = p.pnl >= 0 ? '+' : '−';
-      const pnlLabel = p.hasMarketValue ? `${pnlSign}${fmt(Math.abs(p.pnlPct))}%` : 'sin precio';
+      const isClosed = p.isClosed || p.qty === 0;
+
+      let pnlClass = 'neutral';
+      let pnlSign = '+';
+      let pnlLabel = '—';
+
+      if (isClosed) {
+        if (p.withdrawalCount > 0 || p.realized !== 0) {
+          pnlClass = p.realized >= 0 ? 'up' : 'down';
+          pnlSign = p.realized >= 0 ? '+' : '−';
+          pnlLabel = `${pnlSign}${fmt(Math.abs(p.closedPnlPct))}%`;
+        }
+      } else if (p.hasMarketValue) {
+        pnlClass = p.pnl >= 0 ? 'up' : 'down';
+        pnlSign = p.pnl >= 0 ? '+' : '−';
+        pnlLabel = `${pnlSign}${fmt(Math.abs(p.pnlPct))}%`;
+      } else {
+        pnlClass = 'neutral';
+        pnlLabel = 'sin precio';
+      }
+
       const realizedSignBadge = p.realized >= 0 ? '+' : '−';
       const realizedBadge = p.withdrawalCount > 0
         ? `<div class="realized-badge ${p.realized >= 0 ? 'up' : 'down'}">
@@ -68,38 +86,49 @@ export function renderDashboard() {
              P&L realizada ${realizedSignBadge}€${fmt(Math.abs(p.realized))}
            </div>`
         : '';
-      // Cantidad: para cripto mostramos hasta 8 decimales si es <1, si no 4
+
       const qtyDecimals = p.qty < 1 ? 8 : 4;
-      const qtyStr = p.qty > 0 ? `${fmt(p.qty, qtyDecimals)} ${meta.short}` : '—';
+      const qtyStr = isClosed ? 'Posición cerrada' : (p.qty > 0 ? `${fmt(p.qty, qtyDecimals)} ${meta.short}` : '—');
+
+      const statCosteLabel = isClosed ? 'Invertido hist.' : 'Coste base';
+      const statCosteVal = isClosed ? fmt(p.grossInvested) : fmt(p.invested);
+      const statPnlLabel = isClosed ? 'P&L realizado' : 'P&L latente';
+      const statPnlVal = isClosed
+        ? (p.realized !== 0 ? `${p.realized >= 0 ? '+' : '−'}€${fmt(Math.abs(p.realized))}` : '€0.00')
+        : (p.hasMarketValue ? `${p.pnl >= 0 ? '+' : '−'}€${fmt(Math.abs(p.pnl))}` : '—');
+      const statPnlClass = isClosed
+        ? (p.realized >= 0 ? 'up' : 'down')
+        : (p.hasMarketValue ? (p.pnl >= 0 ? 'up' : 'down') : 'neutral');
+
       return `
-        <div class="asset">
+        <div class="asset ${isClosed ? 'asset-closed' : ''}">
           <div class="asset-head">
             <div class="asset-id">
-              <div class="asset-icon ${meta.icon}"${meta.icon ? '' : ` style="background:${meta.color};color:#fff"`}>${meta.short}</div>
+              <div class="asset-icon ${meta.icon || ''}"${meta.icon ? '' : ` style="background:${meta.color};color:#fff"`}>${meta.short}</div>
               <div>
                 <div class="asset-name">${meta.name}</div>
                 <div class="asset-platform">${meta.platform}</div>
               </div>
             </div>
             <div class="asset-value">
-              <div class="v">€${fmt(p.currentValue)}</div>
-              <div class="qty mono">${qtyStr}</div>
+              <div class="v"${isClosed ? ' style="color:var(--text-muted)"' : ''}>€${fmt(p.currentValue)}</div>
+              <div class="qty mono"${isClosed ? ' style="color:var(--text-muted)"' : ''}>${qtyStr}</div>
               <div class="pnl ${pnlClass}">${pnlLabel}</div>
             </div>
           </div>
           ${realizedBadge}
           <div class="asset-stats">
             <div class="stat">
-              <div class="lbl">Coste base</div>
-              <div class="val">€${fmt(p.invested)}</div>
+              <div class="lbl">${statCosteLabel}</div>
+              <div class="val">€${statCosteVal}</div>
             </div>
             <div class="stat">
               <div class="lbl">Comisiones</div>
               <div class="val">€${fmt(p.fees)}</div>
             </div>
             <div class="stat">
-              <div class="lbl">P&L latente</div>
-              <div class="val ${pnlClass}">${p.hasMarketValue ? pnlSign + '€' + fmt(Math.abs(p.pnl)) : '—'}</div>
+              <div class="lbl">${statPnlLabel}</div>
+              <div class="val ${statPnlClass}">${statPnlVal}</div>
             </div>
           </div>
         </div>`;
@@ -114,7 +143,9 @@ function renderDonut(positions, total) {
   const svg = document.getElementById('donutChart');
   const legend = document.getElementById('legend');
 
-  if (total <= 0 || positions.length === 0) {
+  const openPositions = positions.filter(p => p.currentValue > 0);
+
+  if (total <= 0 || openPositions.length === 0) {
     svg.innerHTML = `<circle cx="50" cy="50" r="35" fill="none" stroke="#262626" stroke-width="14"/>`;
     legend.innerHTML = '<div style="color:var(--text-muted);font-size:12px">Sin datos para mostrar</div>';
     return;
@@ -125,7 +156,7 @@ function renderDonut(positions, total) {
   let svgContent = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#1a1a1a" stroke-width="14"/>`;
   let legendHTML = '';
 
-  const sorted = [...positions].sort((a, b) => b.currentValue - a.currentValue);
+  const sorted = [...openPositions].sort((a, b) => b.currentValue - a.currentValue);
 
   sorted.forEach(p => {
     const pct = (p.currentValue / total) * 100;
@@ -179,24 +210,49 @@ function renderEvolution() {
   sorted.forEach(tx => {
     const m = tx.date.slice(0, 7);
     const { eur, feeEur } = txToEur(tx);
-    const lots = lotsByAsset[tx.asset];
 
-    if (tx.type === 'sell') {
-      let remaining = tx.qty || 0;
-      while (remaining > 0 && lots.length > 0) {
-        const lot = lots[0];
-        if (lot.qty <= remaining) {
-          remaining -= lot.qty;
-          lots.shift();
-        } else {
-          const portion = remaining / lot.qty;
-          lot.costEur -= lot.costEur * portion;
-          lot.qty -= remaining;
-          remaining = 0;
+    if (tx.type === 'convert') {
+      // Salida de lotes en activo origen
+      const fromLots = lotsByAsset[tx.fromAsset];
+      if (fromLots) {
+        let remaining = tx.fromQty || 0;
+        while (remaining > 0 && fromLots.length > 0) {
+          const lot = fromLots[0];
+          if (lot.qty <= remaining) {
+            remaining -= lot.qty;
+            fromLots.shift();
+          } else {
+            const portion = remaining / lot.qty;
+            lot.costEur -= lot.costEur * portion;
+            lot.qty -= remaining;
+            remaining = 0;
+          }
+        }
+      }
+      // Entrada de nuevo lote en activo destino
+      if (lotsByAsset[tx.toAsset] && (tx.toQty || 0) > 0) {
+        lotsByAsset[tx.toAsset].push({ qty: tx.toQty, costEur: eur + feeEur });
+      }
+    } else if (tx.type === 'sell') {
+      const lots = lotsByAsset[tx.asset];
+      if (lots) {
+        let remaining = tx.qty || 0;
+        while (remaining > 0 && lots.length > 0) {
+          const lot = lots[0];
+          if (lot.qty <= remaining) {
+            remaining -= lot.qty;
+            lots.shift();
+          } else {
+            const portion = remaining / lot.qty;
+            lot.costEur -= lot.costEur * portion;
+            lot.qty -= remaining;
+            remaining = 0;
+          }
         }
       }
     } else {
-      if ((tx.qty || 0) > 0) {
+      const lots = lotsByAsset[tx.asset];
+      if (lots && (tx.qty || 0) > 0) {
         lots.push({ qty: tx.qty, costEur: eur + feeEur });
       }
     }

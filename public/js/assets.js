@@ -17,16 +17,33 @@ import { closeSideMenu } from './theme.js';
 
 // ============ SELECT DEL FORMULARIO "OPERAR" ============
 
-// Rellena el <select id="txAsset"> con los activos actuales, preservando la
-// selección previa si el activo sigue existiendo.
+// Rellena los <select> del formulario "Operar" con los activos actuales,
+// preservando la selección previa si el activo sigue existiendo.
 export function renderAssetOptions() {
   const sel = document.getElementById('txAsset');
-  if (!sel) return;
-  const prev = sel.value;
-  sel.innerHTML = Object.entries(ASSETS)
+  const targetSel = document.getElementById('txTargetAsset');
+  const entries = Object.entries(ASSETS);
+  const optionsHtml = entries
     .map(([k, a]) => `<option value="${k}">${escapeHtml(a.name)} · ${escapeHtml(a.platform || '')}</option>`)
     .join('');
-  if (prev && ASSETS[prev]) sel.value = prev;
+
+  if (sel) {
+    const prev = sel.value;
+    sel.innerHTML = optionsHtml;
+    if (prev && ASSETS[prev]) sel.value = prev;
+  }
+
+  if (targetSel) {
+    const prev = targetSel.value;
+    targetSel.innerHTML = optionsHtml;
+    if (prev && ASSETS[prev] && prev !== sel?.value) {
+      targetSel.value = prev;
+    } else {
+      // Intentar seleccionar un activo diferente al origen por defecto
+      const different = entries.find(([k]) => k !== sel?.value);
+      if (different) targetSel.value = different[0];
+    }
+  }
 }
 
 // ============ MODAL DE CONTRASEÑA (reutilizable) ============
@@ -127,7 +144,7 @@ function closeAssetsModal() {
 }
 
 function txCountFor(key) {
-  return txs.filter(t => t.asset === key).length;
+  return txs.filter(t => t.asset === key || t.fromAsset === key || t.toAsset === key).length;
 }
 
 function renderAssetsManageList() {

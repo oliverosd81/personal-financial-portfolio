@@ -33,17 +33,21 @@ export function applyFiltersAndSort(positions) {
     list = list.filter(p => ASSETS[p.asset].platform === activeFilters.platform);
   }
 
-  // Filtro por rendimiento (solo aplica a posiciones con precio actual)
+  // Filtro por rendimiento (aplica a posiciones activas con precio o cerradas con P&L realizado)
   if (activeFilters.pnl === 'profit') {
-    list = list.filter(p => p.hasMarketValue && p.pnl > 0);
+    list = list.filter(p => p.isClosed ? p.realized > 0 : (p.hasMarketValue && p.pnl > 0));
   } else if (activeFilters.pnl === 'loss') {
-    list = list.filter(p => p.hasMarketValue && p.pnl < 0);
+    list = list.filter(p => p.isClosed ? p.realized < 0 : (p.hasMarketValue && p.pnl < 0));
   }
 
   // Ordenación
   const sorters = {
     value:    (a, b) => b.currentValue - a.currentValue,
-    pnlPct:   (a, b) => (b.hasMarketValue ? b.pnlPct : -Infinity) - (a.hasMarketValue ? a.pnlPct : -Infinity),
+    pnlPct:   (a, b) => {
+      const aVal = a.isClosed ? a.closedPnlPct : (a.hasMarketValue ? a.pnlPct : -Infinity);
+      const bVal = b.isClosed ? b.closedPnlPct : (b.hasMarketValue ? b.pnlPct : -Infinity);
+      return bVal - aVal;
+    },
     qty:      (a, b) => b.qty - a.qty,
     invested: (a, b) => b.invested - a.invested,
     alpha:    (a, b) => ASSETS[a.asset].name.localeCompare(ASSETS[b.asset].name),

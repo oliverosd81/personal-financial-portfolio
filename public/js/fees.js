@@ -49,7 +49,7 @@ export function renderFees() {
             </div>
             <div class="fee-row-meta">
               <span>${fmt(sharePct, 1)}% del total · ${fmt(p.feesPct, 2)}% de €${fmt(p.invested)}</span>
-              <span>${p.txCount} aport.</span>
+              <span>${p.txCount} mov.</span>
             </div>
           </div>`;
       }).join('');
