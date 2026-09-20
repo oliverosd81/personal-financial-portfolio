@@ -3,6 +3,34 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.1.15] — 2026-09-20
+
+### Añadido
+- **Modal de gestión de passkeys** (menú lateral → «Passkey»): sustituye el
+  botón de registro directo por un modal completo al estilo del de Activos.
+  - **Lista** de passkeys registradas con nombre, fecha de creación y último uso.
+  - **Registrar** nueva passkey desde el modal (mismo flujo WebAuthn + PRF).
+  - **Eliminar** passkeys individualmente con confirmación.
+- **Soporte multi-passkey mejorado** en el login: se envía `evalByCredential`
+  con el salt PRF de cada credencial para que el navegador use el salt correcto
+  independientemente de la passkey seleccionada por el usuario.
+
+### Cambiado
+- **`_webauthn.js` / `getRp()`**: acepta `clientDataJsonOrigin` y devuelve
+  arrays `expectedOrigins` y `expectedRPIDs` con los dominios canónicos de la
+  app. Las verificaciones de registro y login usan esos arrays en lugar de un
+  solo valor, eliminando fallos por discrepancia de origin en PWA / redirecciones.
+- **`passkey-register-start.js`**: `excludeCredentials: []` para permitir
+  re-registrar Face ID en el mismo dispositivo sin `InvalidStateError`.
+- **`passkey-register-finish.js`**: `ON CONFLICT (credential_id) DO UPDATE` para
+  que re-registrar una passkey actualice la clave pública, salt PRF y DEK
+  envuelto sin error de duplicado. Chequeo PRF más flexible (acepta
+  `prf.results` además de `prf.enabled`).
+- **`passkey-login-finish.js`**: fija `counter: 0` en la verificación para
+  evitar bloqueos por passkeys sincronizadas (iCloud Keychain / Google Password
+  Manager) donde el contador no se propaga entre dispositivos. Mensajes de error
+  más descriptivos.
+
 ## [0.1.14] — 2026-08-30
 
 ### Añadido

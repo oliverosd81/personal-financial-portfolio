@@ -50,7 +50,10 @@ exports.handler = async (event) => {
       residentKey: 'required',
       userVerification: 'required',
     },
-    excludeCredentials: existing,
+    // No pasamos excludeCredentials con las passkeys existentes para permitir
+    // que el usuario pueda reconfigurar o sustituir el Face ID en su dispositivo
+    // sin que el navegador lance InvalidStateError.
+    excludeCredentials: [],
     extensions: {
       // PRF: pedimos al autenticador que soporte la extensión.
       // No "eval" aquí — sólo declaramos capacidad para validar después.

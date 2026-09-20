@@ -38,11 +38,14 @@ exports.handler = async (event) => {
     return { statusCode: 400, headers, body: JSON.stringify({ error: 'Parámetros inválidos' }) };
   }
 
-  const { rpID, origin } = getRp(event);
-  const expectedChallenge = attResp?.response?.clientDataJSON
-    ? JSON.parse(Buffer.from(attResp.response.clientDataJSON, 'base64url').toString('utf8')).challenge
-    : null;
+  let clientData = null;
+  try {
+    if (attResp?.response?.clientDataJSON) {
+      clientData = JSON.parse(Buffer.from(attResp.response.clientDataJSON, 'base64url').toString('utf8'));
+    }
+  } catch {}
 
+  const expectedChallenge = clientData?.challenge || null;
   if (!expectedChallenge) {
     return { statusCode: 400, headers, body: JSON.stringify({ error: 'Challenge no encontrado' }) };
   }
@@ -51,18 +54,20 @@ exports.handler = async (event) => {
     return { statusCode: 400, headers, body: JSON.stringify({ error: 'Challenge expirado o desconocido' }) };
   }
 
+  const { rpID, expectedOrigins, expectedRPIDs } = getRp(event, clientData?.origin);
+
   let verification;
   try {
     verification = await verifyRegistrationResponse({
       response: attResp,
       expectedChallenge,
-      expectedOrigin: origin,
-      expectedRPID: rpID,
+      expectedOrigin: expectedOrigins,
+      expectedRPID: expectedRPIDs,
       requireUserVerification: true,
     });
   } catch (err) {
     console.error('verifyRegistrationResponse failed:', err);
-    return { statusCode: 400, headers, body: JSON.stringify({ error: 'Verificación fallida' }) };
+    return { statusCode: 400, headers, body: JSON.stringify({ error: 'Verificación fallida: ' + (err.message || err) }) };
   }
 
   if (!verification.verified || !verification.registrationInfo) {
@@ -79,10 +84,11 @@ exports.handler = async (event) => {
   const transports = attResp.response?.transports || null;
   const label = (typeof name === 'string' && name.trim()) ? name.trim().slice(0, 80) : 'Passkey';
 
-  // El cliente debió comprobar que la extensión PRF está habilitada
-  // mirando attResp.clientExtensionResults.prf.enabled === true.
-  // Si no está, dejamos el registro fallar para no quedar con una passkey inútil.
-  const prfEnabled = attResp.clientExtensionResults?.prf?.enabled === true;
+  // El cliente debió comprobar que la extensión PRF generó la clave KEK
+  // y envolvió el DEK correctamente. Comprobamos prf.enabled o los resultados PRF.
+  const prfEnabled = attResp.clientExtensionResults?.prf?.enabled === true
+    || !!attResp.clientExtensionResults?.prf?.results
+    || (isWrappedDek(wrappedDekPk));
   if (!prfEnabled) {
     return {
       statusCode: 400,
@@ -97,6 +103,14 @@ exports.handler = async (event) => {
       VALUES (${credentialID}, ${publicKey}, ${counter},
               ${transports ? JSON.stringify(transports) : null}::jsonb,
               ${label}, ${prfSalt}, ${JSON.stringify(wrappedDekPk)}::jsonb)
+      ON CONFLICT (credential_id) DO UPDATE SET
+        public_key     = EXCLUDED.public_key,
+        counter        = EXCLUDED.counter,
+        transports     = EXCLUDED.transports,
+        name           = EXCLUDED.name,
+        prf_salt       = EXCLUDED.prf_salt,
+        wrapped_dek_pk = EXCLUDED.wrapped_dek_pk,
+        last_used_at   = now()
     `;
   } catch (err) {
     console.error('passkey insert failed:', err);

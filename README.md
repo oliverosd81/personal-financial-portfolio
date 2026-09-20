@@ -1,6 +1,6 @@
 # Portfolio App — Despliegue en Netlify + Neon
 
-> **v0.1.13** · Cifrado E2E + Passkeys (Face ID / Touch ID) + gestión de activos + evolución del valor de mercado
+> **v0.1.15** · Cifrado E2E + Passkeys (Face ID / Touch ID) + gestión de activos + evolución del valor de mercado
 
 ## Resumen
 - **Frontend**: PWA en `public/` (HTML + JS modular).

@@ -14,7 +14,7 @@ import { apiCall } from './api.js';
 import {
   deriveKekFromPassword, unwrapDek, b64decode,
 } from './crypto.js';
-import { isPasskeySupported, loginWithPasskey, registerPasskey } from './passkeys.js';
+import { isPasskeySupported, loginWithPasskey, registerPasskey, listPasskeys, deletePasskey } from './passkeys.js';
 import { renderDashboard } from './dashboard.js';
 import { renderFees } from './fees.js';
 import { renderHistory, setupDeleteConfirm, setupHistoryFilters } from './history.js';
@@ -127,34 +127,115 @@ function setupMenuPasskey() {
     if (hint) hint.textContent = 'No soportado en este dispositivo';
     return;
   }
-  btn.addEventListener('click', async () => {
-    if (!dek) {
-      if (hint) hint.textContent = 'Inicia sesión primero';
+  btn.addEventListener('click', () => {
+    closeSideMenu();
+    openPasskeysModal();
+  });
+}
+
+// ============ PASSKEYS MODAL ============
+
+function setupPasskeysModal() {
+  document.getElementById('passkeysModalClose')?.addEventListener('click', closePasskeysModal);
+  document.getElementById('passkeysRegisterBtn')?.addEventListener('click', handlePasskeyRegister);
+}
+
+function openPasskeysModal() {
+  const modal = document.getElementById('passkeysModal');
+  if (!modal) return;
+  modal.classList.add('open');
+  modal.setAttribute('aria-hidden', 'false');
+  renderPasskeysList();
+}
+
+function closePasskeysModal() {
+  const modal = document.getElementById('passkeysModal');
+  if (!modal) return;
+  modal.classList.remove('open');
+  modal.setAttribute('aria-hidden', 'true');
+}
+
+async function renderPasskeysList() {
+  const wrap = document.getElementById('passkeysManageList');
+  if (!wrap) return;
+  wrap.innerHTML = '<div class="passkey-loading mono">Cargando…</div>';
+  try {
+    const passkeys = await listPasskeys('Bearer ' + authToken);
+    if (!passkeys.length) {
+      wrap.innerHTML = '<div class="passkey-empty mono">No hay passkeys registradas.</div>';
       return;
     }
-    closeSideMenu();
-    btn.classList.add('loading');
-    if (hint) hint.textContent = 'Registrando…';
-    try {
-      const name = prompt('Nombre para esta passkey (ej. "iPhone Daniel"):', 'iPhone') || 'Passkey';
-      await registerPasskey({
-        authHeader: 'Bearer ' + authToken,
-        dek,
-        name,
-      });
-      if (hint) hint.textContent = '✓ Registrada';
-      alert('Passkey registrada. La próxima vez podrás entrar con Face ID.');
-    } catch (err) {
-      console.error(err);
-      if (hint) hint.textContent = 'Falló: ' + err.message;
-      alert('No se pudo registrar la passkey:\n' + err.message);
-    } finally {
-      btn.classList.remove('loading');
-      setTimeout(() => {
-        if (hint) hint.textContent = 'Registrar Face ID / Touch ID';
-      }, 3200);
-    }
-  });
+    wrap.innerHTML = passkeys.map(pk => {
+      const created = pk.created_at ? new Date(pk.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+      const lastUsed = pk.last_used ? new Date(pk.last_used).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Nunca';
+      return `
+        <div class="passkey-row">
+          <div class="passkey-row-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+          </div>
+          <div class="passkey-row-info">
+            <div class="passkey-row-name">${escapeHtml(pk.name || 'Passkey')}</div>
+            <div class="passkey-row-meta mono">Creada: ${created} · Último uso: ${lastUsed}</div>
+          </div>
+          <button class="asset-row-del passkey-del-btn" data-cred="${escapeHtml(pk.credential_id)}" aria-label="Eliminar passkey">×</button>
+        </div>`;
+    }).join('');
+    wrap.querySelectorAll('.passkey-del-btn').forEach(btn => {
+      btn.addEventListener('click', () => handlePasskeyDelete(btn.dataset.cred));
+    });
+  } catch (err) {
+    console.error('Error listing passkeys:', err);
+    wrap.innerHTML = '<div class="passkey-empty mono">Error al cargar passkeys.</div>';
+  }
+}
+
+async function handlePasskeyDelete(credentialId) {
+  if (!confirm('¿Eliminar esta passkey? Necesitarás tu contraseña para acceder si no tienes otra.')) return;
+  const status = document.getElementById('passkeysStatus');
+  try {
+    if (status) { status.textContent = 'Eliminando…'; status.className = 'passkeys-status mono'; }
+    await deletePasskey('Bearer ' + authToken, credentialId);
+    if (status) { status.textContent = '✓ Passkey eliminada'; status.className = 'passkeys-status mono passkeys-ok'; }
+    renderPasskeysList();
+  } catch (err) {
+    console.error(err);
+    if (status) { status.textContent = 'Error: ' + err.message; status.className = 'passkeys-status mono passkeys-err'; }
+  }
+}
+
+async function handlePasskeyRegister() {
+  if (!dek) {
+    alert('Inicia sesión primero.');
+    return;
+  }
+  const status = document.getElementById('passkeysStatus');
+  const btn = document.getElementById('passkeysRegisterBtn');
+  try {
+    if (btn) btn.disabled = true;
+    if (status) { status.textContent = 'Esperando Face ID…'; status.className = 'passkeys-status mono'; }
+    const name = prompt('Nombre para esta passkey (ej. "iPhone Daniel"):', 'iPhone') || 'Passkey';
+    await registerPasskey({
+      authHeader: 'Bearer ' + authToken,
+      dek,
+      name,
+    });
+    if (status) { status.textContent = '✓ Passkey registrada'; status.className = 'passkeys-status mono passkeys-ok'; }
+    renderPasskeysList();
+  } catch (err) {
+    console.error(err);
+    if (status) { status.textContent = 'Error: ' + err.message; status.className = 'passkeys-status mono passkeys-err'; }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])
+  );
 }
 
 function setupMenuLogout() {
@@ -370,6 +451,7 @@ initTheme();
 setupTabNav();
 setupActionButtons();
 setupAssetsModal();
+setupPasskeysModal();
 document.getElementById('loginForm').addEventListener('submit', handleLogin);
 const passkeyBtn = document.getElementById('passkeyLoginBtn');
 if (passkeyBtn) passkeyBtn.addEventListener('click', handlePasskeyLogin);

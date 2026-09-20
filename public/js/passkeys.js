@@ -180,11 +180,26 @@ export async function loginWithPasskey() {
   if (!firstSalt) throw new Error('Falta prfSalt del servidor');
   const prfSaltBytes = b64decode(firstSalt);
 
+  // Mapa de salts por credentialId (base64url) para navegadores que soporten evalByCredential
+  const evalByCredential = {};
+  allow.forEach(a => {
+    if (a.credentialId && a.prfSalt) {
+      evalByCredential[a.credentialId] = { first: b64decode(a.prfSalt) };
+    }
+  });
+
+  const prfExtensionInput = {
+    eval: { first: prfSaltBytes },
+  };
+  if (Object.keys(evalByCredential).length > 0) {
+    prfExtensionInput.evalByCredential = evalByCredential;
+  }
+
   const optionsWithPrf = {
     ...decodeRequestOptions(options),
     extensions: {
       ...(options.extensions || {}),
-      prf: { eval: { first: prfSaltBytes } },
+      prf: prfExtensionInput,
     },
   };
 

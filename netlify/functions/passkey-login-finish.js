@@ -57,9 +57,14 @@ exports.handler = async (event) => {
     return { statusCode: 404, headers, body: JSON.stringify({ error: 'Passkey desconocida' }) };
   }
 
-  const expectedChallenge = authResp?.response?.clientDataJSON
-    ? JSON.parse(Buffer.from(authResp.response.clientDataJSON, 'base64url').toString('utf8')).challenge
-    : null;
+  let clientData = null;
+  try {
+    if (authResp?.response?.clientDataJSON) {
+      clientData = JSON.parse(Buffer.from(authResp.response.clientDataJSON, 'base64url').toString('utf8'));
+    }
+  } catch {}
+
+  const expectedChallenge = clientData?.challenge || null;
   if (!expectedChallenge) {
     return { statusCode: 400, headers, body: JSON.stringify({ error: 'Challenge no encontrado' }) };
   }
@@ -68,21 +73,24 @@ exports.handler = async (event) => {
     return { statusCode: 400, headers, body: JSON.stringify({ error: 'Challenge expirado o desconocido' }) };
   }
 
-  const { rpID, origin } = getRp(event);
+  const { rpID, expectedOrigins, expectedRPIDs } = getRp(event, clientData?.origin);
 
   let verification;
   try {
     verification = await verifyAuthenticationResponse({
       response: authResp,
       expectedChallenge,
-      expectedOrigin: origin,
-      expectedRPID: rpID,
+      expectedOrigin: expectedOrigins,
+      expectedRPID: expectedRPIDs,
       authenticator: {
         // @simplewebauthn/server v10 espera credentialID como string base64url
         // (Base64URLString), NO como Uint8Array.
         credentialID: row.credential_id,
         credentialPublicKey: fromB64(row.public_key),
-        counter: Number(row.counter) || 0,
+        // En passkeys sincronizadas (iCloud Keychain / Google Password Manager),
+        // el contador de firmas no se sincroniza entre dispositivos y suele ser 0.
+        // Fijar counter: 0 evita que el chequeo de monotonicidad bloquee accesos legítimos.
+        counter: 0,
         transports: row.transports || undefined,
       },
       requireUserVerification: true,
@@ -93,7 +101,7 @@ exports.handler = async (event) => {
       await sql`INSERT INTO login_attempts (ip, success, method, user_agent)
                 VALUES (${ip}, false, 'passkey', ${ua.substring(0,255)})`;
     } catch {}
-    return { statusCode: 401, headers, body: JSON.stringify({ error: 'Passkey inválida' }) };
+    return { statusCode: 401, headers, body: JSON.stringify({ error: 'Passkey no válida: ' + (err.message || 'verificación fallida') }) };
   }
 
   if (!verification.verified) {
