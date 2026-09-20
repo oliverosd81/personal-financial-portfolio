@@ -3,6 +3,24 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.1.16] — 2026-09-20
+
+### Corregido
+- **Borrado de passkeys en el modal**: se resolvió la discrepancia de nombres de
+  propiedades (`credentialId` vs `credential_id`, `createdAt`, `lastUsedAt`),
+  que provocaba que el botón de eliminación enviase un ID `undefined`,
+  haciendo que el backend no borrase ninguna fila mientras la UI reportaba éxito.
+- **Validación en endpoint de borrado** (`passkey-delete.js`): valida que
+  `credentialId` sea una cadena no vacía y distinta de `"undefined"`, y
+  utiliza `RETURNING credential_id` para confirmar que se eliminó realmente la fila.
+- **Autenticación con múltiples passkeys**: se eliminó la propiedad no estándar
+  `evalByCredential` que provocaba fallos de sintaxis o incompatibilidad en Safari/Chrome.
+  Ahora todas las passkeys del usuario reutilizan la misma sal PRF determinista al
+  registrarse, permitiendo que la evaluación estándar `prf.eval.first` funcione
+  sin importar qué dispositivo o passkey seleccione el usuario.
+- **Orden de selección de passkey** (`passkey-login-start.js`): las credenciales
+  se ordenan por `last_used_at DESC`, priorizando el dispositivo usado más recientemente.
+
 ## [0.1.15] — 2026-09-20
 
 ### Añadido

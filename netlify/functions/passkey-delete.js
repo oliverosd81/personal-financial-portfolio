@@ -18,14 +18,17 @@ exports.handler = async (event) => {
   try { body = JSON.parse(event.body || '{}'); }
   catch { return { statusCode: 400, headers, body: JSON.stringify({ error: 'Invalid JSON' }) }; }
 
-  const { credentialId } = body;
-  if (typeof credentialId !== 'string' || !credentialId) {
-    return { statusCode: 400, headers, body: JSON.stringify({ error: 'credentialId requerido' }) };
+  const credentialId = body.credentialId || body.credential_id;
+  if (typeof credentialId !== 'string' || !credentialId || credentialId === 'undefined') {
+    return { statusCode: 400, headers, body: JSON.stringify({ error: 'credentialId requerido y válido' }) };
   }
 
   try {
-    const res = await sql`DELETE FROM passkeys WHERE credential_id = ${credentialId}`;
-    return { statusCode: 200, headers, body: JSON.stringify({ ok: true, deleted: res.length || 0 }) };
+    const res = await sql`DELETE FROM passkeys WHERE credential_id = ${credentialId} RETURNING credential_id`;
+    if (!res || res.length === 0) {
+      return { statusCode: 404, headers, body: JSON.stringify({ error: 'Passkey no encontrada o ya eliminada' }) };
+    }
+    return { statusCode: 200, headers, body: JSON.stringify({ ok: true, deleted: res.length }) };
   } catch (err) {
     console.error('passkey-delete error', err);
     return { statusCode: 500, headers, body: JSON.stringify({ error: 'Error de BD' }) };

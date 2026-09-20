@@ -25,9 +25,12 @@ exports.handler = async (event) => {
       body: JSON.stringify({
         passkeys: rows.map(r => ({
           credentialId: r.credential_id,
+          credential_id: r.credential_id,
           name: r.name,
           createdAt: r.created_at,
+          created_at: r.created_at,
           lastUsedAt: r.last_used_at,
+          last_used_at: r.last_used_at,
         }))
       })
     };

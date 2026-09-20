@@ -166,8 +166,11 @@ async function renderPasskeysList() {
       return;
     }
     wrap.innerHTML = passkeys.map(pk => {
-      const created = pk.created_at ? new Date(pk.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
-      const lastUsed = pk.last_used ? new Date(pk.last_used).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Nunca';
+      const credId = pk.credentialId || pk.credential_id;
+      const createdRaw = pk.createdAt || pk.created_at;
+      const lastUsedRaw = pk.lastUsedAt || pk.last_used_at;
+      const created = createdRaw ? new Date(createdRaw).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+      const lastUsed = lastUsedRaw ? new Date(lastUsedRaw).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Nunca';
       return `
         <div class="passkey-row">
           <div class="passkey-row-icon">
@@ -180,7 +183,7 @@ async function renderPasskeysList() {
             <div class="passkey-row-name">${escapeHtml(pk.name || 'Passkey')}</div>
             <div class="passkey-row-meta mono">Creada: ${created} · Último uso: ${lastUsed}</div>
           </div>
-          <button class="asset-row-del passkey-del-btn" data-cred="${escapeHtml(pk.credential_id)}" aria-label="Eliminar passkey">×</button>
+          <button class="asset-row-del passkey-del-btn" data-cred="${escapeHtml(credId)}" aria-label="Eliminar passkey">×</button>
         </div>`;
     }).join('');
     wrap.querySelectorAll('.passkey-del-btn').forEach(btn => {
@@ -193,6 +196,10 @@ async function renderPasskeysList() {
 }
 
 async function handlePasskeyDelete(credentialId) {
+  if (!credentialId || credentialId === 'undefined') {
+    alert('Identificador de passkey no válido.');
+    return;
+  }
   if (!confirm('¿Eliminar esta passkey? Necesitarás tu contraseña para acceder si no tienes otra.')) return;
   const status = document.getElementById('passkeysStatus');
   try {

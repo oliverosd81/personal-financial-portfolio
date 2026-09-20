@@ -22,13 +22,16 @@ exports.handler = async (event) => {
   const { rpID } = getRp(event);
 
   let existing = [];
+  let existingPrfSalt = null;
   try {
-    const rows = await sql`SELECT credential_id, transports FROM passkeys`;
+    const rows = await sql`SELECT credential_id, transports, prf_salt FROM passkeys`;
     existing = rows.map(r => ({
       id: r.credential_id,
       type: 'public-key',
       transports: r.transports || undefined,
     }));
+    const withSalt = rows.find(r => r.prf_salt);
+    if (withSalt) existingPrfSalt = withSalt.prf_salt;
   } catch (err) {
     console.error('passkeys lookup failed', err);
   }
@@ -64,5 +67,5 @@ exports.handler = async (event) => {
 
   await storeChallenge(options.challenge, 'registration');
 
-  return { statusCode: 200, headers, body: JSON.stringify({ options }) };
+  return { statusCode: 200, headers, body: JSON.stringify({ options, prfSalt: existingPrfSalt }) };
 };

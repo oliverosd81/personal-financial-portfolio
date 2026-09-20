@@ -21,7 +21,11 @@ exports.handler = async (event) => {
 
   let rows;
   try {
-    rows = await sql`SELECT credential_id, transports, prf_salt FROM passkeys`;
+    rows = await sql`
+      SELECT credential_id, transports, prf_salt
+      FROM passkeys
+      ORDER BY last_used_at DESC NULLS LAST, created_at DESC
+    `;
   } catch (err) {
     console.error('passkeys lookup failed', err);
     return { statusCode: 500, headers, body: JSON.stringify({ error: 'No se pudo leer passkeys' }) };

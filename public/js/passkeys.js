@@ -107,10 +107,11 @@ export async function registerPasskey({ authHeader, dek, name = 'Passkey' }) {
     const j = await startRes.json().catch(() => ({}));
     throw new Error(j.error || 'No se pudo iniciar registro');
   }
-  const { options } = await startRes.json();
+  const { options, prfSalt: serverSalt } = await startRes.json();
 
-  // Sal aleatorio para la extensión PRF — irá al servidor para reutilizarse en cada login
-  const prfSalt = newPrfSalt();
+  // Si el servidor ya tiene una sal PRF de una passkey previa, la reutilizamos
+  // para que todas las passkeys compartan la misma sal determinista. Si es la primera, generamos una.
+  const prfSalt = serverSalt ? b64decode(serverSalt) : newPrfSalt();
   const optionsWithPrf = {
     ...decodeCreationOptions(options),
     extensions: {
@@ -170,36 +171,15 @@ export async function loginWithPasskey() {
   }
   const { options, allow } = await startRes.json();
 
-  // El navegador eligirá automáticamente la credencial; pasamos el salt de cada una.
-  // (Para una app monousuario habitualmente sólo habrá una passkey activa.)
-  // Si hay más de una, usamos el primer salt; el cliente igualmente debe usar el
-  // PRF de la credencial seleccionada. Como UVPlatformAuthenticator devuelve el
-  // mapeo correcto en cred.getClientExtensionResults(), aquí basta con un salt
-  // por credencial siempre que coincidan (en este escenario monousuario, sí).
   const firstSalt = allow[0]?.prfSalt;
   if (!firstSalt) throw new Error('Falta prfSalt del servidor');
   const prfSaltBytes = b64decode(firstSalt);
-
-  // Mapa de salts por credentialId (base64url) para navegadores que soporten evalByCredential
-  const evalByCredential = {};
-  allow.forEach(a => {
-    if (a.credentialId && a.prfSalt) {
-      evalByCredential[a.credentialId] = { first: b64decode(a.prfSalt) };
-    }
-  });
-
-  const prfExtensionInput = {
-    eval: { first: prfSaltBytes },
-  };
-  if (Object.keys(evalByCredential).length > 0) {
-    prfExtensionInput.evalByCredential = evalByCredential;
-  }
 
   const optionsWithPrf = {
     ...decodeRequestOptions(options),
     extensions: {
       ...(options.extensions || {}),
-      prf: prfExtensionInput,
+      prf: { eval: { first: prfSaltBytes } },
     },
   };
 
