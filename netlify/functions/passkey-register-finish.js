@@ -75,7 +75,7 @@ exports.handler = async (event) => {
   }
 
   const info = verification.registrationInfo;
-  // Desde @simplewebauthn/server v13, la credencial se devuelve anidada en
+  // Desde @simplewebauthn/server v14, la credencial se devuelve anidada en
   // registrationInfo.credential.
   const credentialID = info.credential.id;
   const publicKey = toB64(info.credential.publicKey);

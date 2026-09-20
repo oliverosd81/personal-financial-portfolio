@@ -1,6 +1,6 @@
 {
   "name": "portfolio-app",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "description": "Portfolio de inversiones personal - Daniel",
   "private": true,
   "scripts": {
@@ -9,8 +9,8 @@
   },
   "dependencies": {
     "@netlify/neon": "^0.1.2",
-    "@simplewebauthn/server": "^13.3.2",
-    "bcryptjs": "^2.4.3",
-    "jsonwebtoken": "^9.0.2"
+    "@simplewebauthn/server": "^14.0.2",
+    "bcryptjs": "^3.0.3",
+    "jsonwebtoken": "^9.0.3"
   }
 }

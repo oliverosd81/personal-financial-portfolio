@@ -9,7 +9,7 @@ y versionado [SemVer](https://semver.org/lang/es/).
 - **Gestión de passkeys**: los errores al cargar la lista ya no se convierten
   silenciosamente en una lista vacía; el modal muestra el motivo recibido del
   servidor.
-- **Compatibilidad con SimpleWebAuthn v13**: corregida la estructura de
+- **Compatibilidad con SimpleWebAuthn v14**: corregida la estructura de
   credenciales usada al registrar y autenticar passkeys. La versión actual
   devuelve la credencial dentro de `registrationInfo.credential` y requiere
   `credential` en las verificaciones de login.
@@ -363,6 +363,7 @@ y versionado [SemVer](https://semver.org/lang/es/).
 - Backend: 3 Netlify Functions (`login`, `data-get`, `data-save`).
 - Frontend refactorizado de un único `index.html` a módulos ES.
 
+[0.1.17]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.16...v0.1.17
 [0.1.12]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.11...v0.1.12
 [0.1.11]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.10...v0.1.11
 [0.1.10]: https://github.com/oliverosd81/personal-financial-portfolio/compare/v0.1.9...v0.1.10
