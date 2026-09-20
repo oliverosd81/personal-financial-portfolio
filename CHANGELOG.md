@@ -3,6 +3,13 @@
 Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
 
+## [0.1.17] — 2026-09-20
+
+### Corregido
+- **Gestión de passkeys**: los errores al cargar la lista ya no se convierten
+  silenciosamente en una lista vacía; el modal muestra el motivo recibido del
+  servidor.
+
 ## [0.1.16] — 2026-09-20
 
 ### Corregido
