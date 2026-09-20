@@ -75,12 +75,11 @@ exports.handler = async (event) => {
   }
 
   const info = verification.registrationInfo;
-  // En @simplewebauthn/server v10, registrationInfo.credentialID ya viene como
-  // string base64url; aplicar otra conversión genera un ID corrupto que iOS
-  // no podrá emparejar luego con su iCloud Keychain.
-  const credentialID = info.credentialID;
-  const publicKey = toB64(info.credentialPublicKey);
-  const counter = info.counter || 0;
+  // Desde @simplewebauthn/server v13, la credencial se devuelve anidada en
+  // registrationInfo.credential.
+  const credentialID = info.credential.id;
+  const publicKey = toB64(info.credential.publicKey);
+  const counter = info.credential.counter || 0;
   const transports = attResp.response?.transports || null;
   const label = (typeof name === 'string' && name.trim()) ? name.trim().slice(0, 80) : 'Passkey';
 

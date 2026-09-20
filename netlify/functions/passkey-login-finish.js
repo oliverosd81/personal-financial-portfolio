@@ -82,11 +82,9 @@ exports.handler = async (event) => {
       expectedChallenge,
       expectedOrigin: expectedOrigins,
       expectedRPID: expectedRPIDs,
-      authenticator: {
-        // @simplewebauthn/server v10 espera credentialID como string base64url
-        // (Base64URLString), NO como Uint8Array.
-        credentialID: row.credential_id,
-        credentialPublicKey: fromB64(row.public_key),
+      credential: {
+        id: row.credential_id,
+        publicKey: fromB64(row.public_key),
         // En passkeys sincronizadas (iCloud Keychain / Google Password Manager),
         // el contador de firmas no se sincroniza entre dispositivos y suele ser 0.
         // Fijar counter: 0 evita que el chequeo de monotonicidad bloquee accesos legítimos.
