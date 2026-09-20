@@ -227,9 +227,14 @@ export async function listPasskeys(authHeader) {
     method: 'GET',
     headers: { 'Authorization': authHeader },
   });
-  if (!res.ok) return [];
-  const j = await res.json();
-  return j.passkeys || [];
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(j.error || 'No se pudieron cargar las passkeys');
+  }
+  if (!Array.isArray(j.passkeys)) {
+    throw new Error('Respuesta inválida al cargar las passkeys');
+  }
+  return j.passkeys;
 }
 
 export async function deletePasskey(authHeader, credentialId) {
