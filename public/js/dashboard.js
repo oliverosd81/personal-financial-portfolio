@@ -9,7 +9,7 @@ import { applyFiltersAndSort, updateFilterButtonState, resetFilters } from './fi
 
 export function renderDashboard() {
   const positions = computePositions();
-  const active = Object.values(positions).filter(p => p.invested > 0 || p.realized !== 0);
+  const active = Object.values(positions).filter(p => p.invested > 0);
 
   const totalValue = active.reduce((s, p) => s + p.currentValue, 0);
   const totalInvested = active.reduce((s, p) => s + p.invested, 0);
