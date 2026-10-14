@@ -290,10 +290,19 @@ header h1 em {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
+  scroll-snap-type: x mandatory;
 }
 
 .tabs::-webkit-scrollbar {
   display: none;
+}
+
+/* Hint visual para indicar que hay más pestañas a la derecha */
+.tabs::after {
+  content: '';
+  min-width: 10px;
+  height: 1px;
+  background: transparent;
 }
 
 .tab {
@@ -312,6 +321,7 @@ header h1 em {
   position: relative;
   transition: color 0.2s;
   white-space: nowrap;
+  scroll-snap-align: start;
 }
 
 .tab.active {

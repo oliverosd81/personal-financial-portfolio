@@ -17,6 +17,7 @@ import {
 import { isPasskeySupported, loginWithPasskey, registerPasskey, listPasskeys, deletePasskey } from './passkeys.js';
 import { renderDashboard } from './dashboard.js';
 import { renderFees } from './fees.js';
+import { renderArchivedAssets } from './archived.js';
 import { renderHistory, setupDeleteConfirm, setupHistoryFilters } from './history.js';
 import {
   refreshAllPrices,
@@ -57,6 +58,7 @@ function initApp() {
   renderAssetOptions();
   renderPriceUpdater();
   renderDashboard();
+  renderArchivedAssets();
   renderHistory();
   renderFees();
   updateFormUI();

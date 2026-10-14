@@ -1,7 +1,15 @@
 # Changelog
 
-Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
+Formato basado on [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
 y versionado [SemVer](https://semver.org/lang/es/).
+
+## [0.1.18] — 2026-10-14
+
+### Añadido
+- **Pantalla de Archivo**: nueva vista para activos con saldo 0 que permite revisar la rentabilidad final y el coste histórico sin ensuciar el dashboard principal.
+
+### Cambiado
+- **Filtro de Dashboard**: ahora solo muestra activos donde el capital invertido es mayor que cero (`invested > 0`), ocultando los activos cerrados.
 
 ## [0.1.17] — 2026-09-20
 
